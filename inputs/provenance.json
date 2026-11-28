@@ -1,0 +1,41 @@
+{
+  "models": [
+    {
+      "repo": "Qwen/Qwen3-8B-AWQ",
+      "revision": "4da05a8edb55c6046cce958586c33b61da07bb79",
+      "files": [
+        {
+          "path": "model-00001-of-00002.safetensors",
+          "bytes": 4853922024,
+          "sha256": "6e112429856bc65e3837a9f38d6f6b71ffdda832cb46299a12f4fa8f6352516e"
+        },
+        {
+          "path": "model-00002-of-00002.safetensors",
+          "bytes": 1244659840,
+          "sha256": "20c2d6366ab85c90786ccdd829cd2b9e7d30ef3b2ebbb998280e7e4014b542ff"
+        }
+      ]
+    },
+    {
+      "repo": "AngelSlim/Qwen3-8B_eagle3",
+      "revision": "9629dfce7a4a10564dd48d3e5485c3976095653c",
+      "file": {
+        "path": "pytorch_model.bin",
+        "bytes": 799493246,
+        "sha256": "048b9c4ada5fc26a7fe35086446f6013bb91ab9336c49ea38e519cffed43fe74"
+      }
+    }
+  ],
+  "instructcoder": {
+    "repo": "likaixin/InstructCoder",
+    "revision": "6a778a720284d6520b56bd03d5c3070930d41071",
+    "file": "valid.json",
+    "bytes": 7299209,
+    "rows": 5708,
+    "sha256": "22e82c0fd4188083f287412d0f7f9f9f8f50919d04f9af9f4f3c439f6c55447b"
+  },
+  "sharegpt": {
+    "source": "ShareGPT_V3_unfiltered_cleaned_split.json",
+    "snapshot": "Exact prompt IDs and trace SHA-256 in matrix_plan.json"
+  }
+}
