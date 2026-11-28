@@ -2,7 +2,7 @@
 
 When does EAGLE3 lose its throughput advantage over autoregressive decoding, and why? This repository contains the final RTX 4060 experiment. It sweeps concurrency and draft length, then uses decode-step timing and token acceptance to explain the crossover.
 
-[Full report and figures](results/REPORT.md) · [Cell summary](results/cell_summary.csv) · [Completion and correctness](results/matrix_status.json)
+[Full report and figures](results/REPORT.md) · [Chinese results synthesis](results/COMPLETE_RESULTS.md) · [Cell summary](results/cell_summary.csv) · [Completion and correctness](results/matrix_status.json)
 
 ## Experiment
 
@@ -15,25 +15,27 @@ When does EAGLE3 lose its throughput advantage over autoregressive decoding, and
 
 Use Linux x86-64 Docker with NVIDIA GPU passthrough and a CUDA 13 compatible host driver. Stage the exact model revisions from [provenance.json](inputs/provenance.json). Place Qwen3-8B-AWQ files under `models/` and the EAGLE3 drafter under `models/eagle3/`.
 
-Set `IMAGE` to `profile-vllm-sd:latest` if the local image is loaded or to `kleinbluec/profile-vllm-sd:latest` when that tag is available to your Docker Hub account. The supplied Dockerfile can also rebuild from the archived local source image `csci5540-4060:local4060` using `docker build -t profile-vllm-sd:latest .`.
+The measured slim release image is recorded in [container-image.json](inputs/container-image.json). Its 4.28 GB compressed archive is kept outside this code repository at `C:/Users/Administrator/Desktop/CSCI5540-4060-slim/csci5540-4060-matrix-slim.tar.gz`; load it with `docker load -i <archive>` and use `csci5540-4060:matrix-slim`. The repo's Dockerfile is the build recipe, but rebuilding it requires the original local source image `csci5540-4060:local4060`; it is not a standalone clean-room build context. The Docker Hub tag `kleinbluec/profile-vllm-sd:latest` currently returns 401 to anonymous pulls, so do not rely on it unless it is published or you have access to that private repository.
 
 ```bash
-IMAGE=profile-vllm-sd:latest
+IMAGE=csci5540-4060:matrix-slim
 mkdir -p runs
 docker run --rm --gpus device=0 --ipc=host \
   -v "$PWD/models:/models:ro" -v "$PWD/inputs:/data:ro" \
   -v "$PWD/runs:/results" "$IMAGE" --smoke
 ```
 
-Remove `--smoke` to run all 60 cells. Completed cells are skipped on resume. Start with an empty `runs/` when switching GPUs or runtimes. The archived results were collected with image `csci5540-4060:local4060` (ID starting `a8b8c6890998`). The slim runtime preserves the software versions and experiment procedure. Timings depend on the GPU and runtime.
+Remove `--smoke` to run all 60 cells. Completed cells are skipped on resume. Start with an empty `runs/` when switching GPUs or runtimes. The archived results were collected with image `csci5540-4060:local4060` (ID starting `a8b8c6890998`). The slim image preserves the software versions and experiment procedure. Timings depend on the GPU and runtime.
 
 ## Rebuild the archived analysis without a GPU
 
+This recreates every derived CSV and all 35 PNGs from the archived raw evidence, checks the CSV rows against the checked-in data, and verifies that the PNGs are byte-identical. It also leaves the expanded raw evidence and generated outputs in `reproduced-results/`.
+
 ```bash
-python3 -m zipfile -e results/evidence.zip replay
-PROFILE_RESULTS_DIR=replay python3 scripts/analyze_expansion_v3.py
 python3 -m pip install -r requirements-analysis.txt
-python3 scripts/plot_trends.py replay
+scripts/reproduce-archived-results.sh
 ```
 
-`results/evidence.zip` holds the recorded outputs, phase timing, acceptance events, and the allocator log lines required by the analyzer. The checked-in CSVs and PNGs are ready to read. The plotting script reads theoretical per-token KV parameters from `inputs/kv_model.json`. The GPU runtime does not require Matplotlib.
+`results/evidence.zip` holds the recorded outputs, phase timing, acceptance events, and allocator log lines required by the analyzer. The report and charts are included in the repository; this command verifies that the included data and figures are reconstructible from the archived run evidence. The plotting script reads theoretical per-token KV parameters from `inputs/kv_model.json`. The GPU runtime does not require Matplotlib.
+
+For a fresh GPU run, mount the exact models and traces as described above. The full raw model weights are intentionally external and their exact revisions and checksums are recorded in [provenance.json](inputs/provenance.json).

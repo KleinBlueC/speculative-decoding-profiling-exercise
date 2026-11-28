@@ -1,0 +1,20 @@
+{
+  "release_tag": "csci5540-4060:matrix-slim",
+  "image_id": "sha256:a9228f10ceacfb32a40dc824691c610d3fa3aed439c50391efd2c9a248c63e3e",
+  "source_image_id": "sha256:a8b8c68909986a2de87a9796012c158387bdc9664725aa58c855449f635eb8f0",
+  "archive_name": "csci5540-4060-matrix-slim.tar.gz",
+  "archive_compressed_bytes": 4278384657,
+  "archive_sha256": "12d3263f6d4cdaa387bcee7c69bb83acf9b212dd13bc9f0e8a8af05583538900",
+  "archive_location_on_authoring_machine": "C:/Users/Administrator/Desktop/CSCI5540-4060-slim/csci5540-4060-matrix-slim.tar.gz",
+  "software": {
+    "vllm": "0.32.0",
+    "pytorch": "2.13.0+cu130",
+    "cuda_runtime": "13.0"
+  },
+  "notes": [
+    "The archive is intentionally not vendored into this source repository.",
+    "The report data and analysis can be fully reproduced from results/evidence.zip without Docker or GPU.",
+    "A full GPU experiment rerun requires this image, the exact model checkpoints, and an NVIDIA GPU-enabled Docker engine.",
+    "The Docker Hub tag kleinbluec/profile-vllm-sd:latest was not anonymously pullable when checked (HTTP 401)."
+  ]
+}
