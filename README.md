@@ -15,17 +15,23 @@ When does EAGLE3 lose its throughput advantage over autoregressive decoding, and
 
 Use Linux x86-64 Docker with NVIDIA GPU passthrough and a CUDA 13 compatible host driver. Stage the exact model revisions from [provenance.json](inputs/provenance.json). Place Qwen3-8B-AWQ files under `models/` and the EAGLE3 drafter under `models/eagle3/`.
 
-The measured slim release image is recorded in [container-image.json](inputs/container-image.json). Its 4.28 GB compressed archive is kept outside this code repository at `C:/Users/Administrator/Desktop/CSCI5540-4060-slim/csci5540-4060-matrix-slim.tar.gz`; load it with `docker load -i <archive>` and use `csci5540-4060:matrix-slim`. The repo's Dockerfile is the build recipe, but rebuilding it requires the original local source image `csci5540-4060:local4060`; it is not a standalone clean-room build context. The Docker Hub tag `kleinbluec/profile-vllm-sd:latest` currently returns 401 to anonymous pulls, so do not rely on it unless it is published or you have access to that private repository.
+### Pull the public image
 
 ```bash
-IMAGE=csci5540-4060:matrix-slim
+docker pull kleinbluecqh/profile-vllm-sd:latest
+```
+
+The Dockerfile is also a standalone build recipe based on the public NVIDIA CUDA image. It installs the pinned PyTorch and vLLM versions and does not depend on a local project image. Build it with `docker build -t profile-vllm-sd:local .` if you want to rebuild from source.
+
+```bash
+IMAGE=kleinbluecqh/profile-vllm-sd:latest
 mkdir -p runs
 docker run --rm --gpus device=0 --ipc=host \
   -v "$PWD/models:/models:ro" -v "$PWD/inputs:/data:ro" \
   -v "$PWD/runs:/results" "$IMAGE" --smoke
 ```
 
-Remove `--smoke` to run all 60 cells. Completed cells are skipped on resume. Start with an empty `runs/` when switching GPUs or runtimes. The archived results were collected with image `csci5540-4060:local4060` (ID starting `a8b8c6890998`). The slim image preserves the software versions and experiment procedure. Timings depend on the GPU and runtime.
+Remove `--smoke` to run all 60 cells. Completed cells are skipped on resume. Start with an empty `runs/` when switching GPUs or runtimes. The archived results used PyTorch 2.13.0+cu130 and vLLM 0.32.0. Timings depend on the GPU and runtime.
 
 ## Rebuild the archived analysis without a GPU
 
