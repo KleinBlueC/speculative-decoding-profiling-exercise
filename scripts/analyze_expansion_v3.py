@@ -12,7 +12,9 @@ ROOT = Path(os.environ.get("PROFILE_RESULTS_DIR", "runs")).resolve()
 DATASETS = ("instructcoder", "sharegpt")
 CONCURRENCY = (1, 2, 4, 6, 8)
 REPEATS = (1, 2, 3, 4, 5)
-CELLS = [("ar", 0, "AR")] + [("eagle3", k, f"EAGLE3 k{k}") for k in (1, 2, 4, 6, 8)]
+SD_KEY = os.environ.get("PROFILE_MATRIX_SD_KEY", "eagle3")
+SD_LABEL = os.environ.get("PROFILE_MATRIX_SD_LABEL", "Ngram" if SD_KEY == "ngram_gpu" else "EAGLE3")
+CELLS = [("ar", 0, "AR")] + [(SD_KEY, k, f"{SD_LABEL} k{k}") for k in (1, 2, 4, 6, 8)]
 STAGES = ("Drafting", "Verification", "Sampling", "Other")
 
 

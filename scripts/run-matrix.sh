@@ -5,13 +5,22 @@ TRACE_DIR=/data
 BATCHES="1 2 4 6 8"
 DATASETS="instructcoder sharegpt"
 DRAFT_LENGTHS="1 2 4 6 8"
+SD_KEY="${PROFILE_MATRIX_SD_KEY:-eagle3}"
+SD_LABEL="${PROFILE_MATRIX_SD_LABEL:-EAGLE3}"
+case "$SD_KEY" in
+  eagle3) SD_METHOD=eagle3 ;;
+  ngram_gpu) SD_METHOD=ngram_gpu; SD_LABEL="${PROFILE_MATRIX_SD_LABEL:-Ngram}" ;;
+  *) echo "PROFILE_MATRIX_SD_KEY must be eagle3 or ngram_gpu" >&2; exit 2 ;;
+esac
 SMOKE=0
 case "${1:-}" in
   "") ;;
   --smoke) ROOT=/results/smoke; BATCHES=1; DATASETS=instructcoder; DRAFT_LENGTHS=2; SMOKE=1 ;;
   *) echo "Usage: run-matrix.sh [--smoke]" >&2; exit 2 ;;
 esac
-for f in /models/config.json /models/eagle3/config.json; do
+MODEL_FILES=(/models/config.json)
+if [[ "$SD_KEY" == eagle3 ]]; then MODEL_FILES+=(/models/eagle3/config.json); fi
+for f in "${MODEL_FILES[@]}"; do
   [[ -r "$f" ]] || { echo "Missing model file: $f" >&2; exit 2; }
 done
 for dataset in $DATASETS; do
@@ -19,7 +28,7 @@ for dataset in $DATASETS; do
   [[ -s "$f" ]] || { echo "Missing prompt trace: $f" >&2; exit 2; }
 done
 mkdir -p "$ROOT"
-RUNNER=/opt/experiment/offline_profile_eagle3_matrix.py
+RUNNER="${PROFILE_RUNNER:-/opt/experiment/offline_profile_eagle3_matrix.py}"
 REPEATS=5
 if [[ "$SMOKE" == 1 ]]; then REPEATS=1; fi
 FAILURES=0
@@ -42,7 +51,8 @@ run_cell() {
   export PROFILE_WARMUP_TOKENS=32 PROFILE_BATCHES="$batch" PROFILE_CONCURRENCY="$batch"
   export PROFILE_MAX_NUM_SEQS="$batch" PROFILE_MAX_TOKENS=48
   export PROFILE_MAX_BATCHED_TOKENS=256 PROFILE_GPU_UTIL=0.86
-  export PROFILE_MAX_LEN=256 PROFILE_SPEC_MODEL=/models/eagle3
+  export PROFILE_MAX_LEN=256
+  if [[ "$method" != ar && "$SD_KEY" == eagle3 ]]; then export PROFILE_SPEC_MODEL=/models/eagle3; fi
   export PROFILE_ENFORCE_EAGER=1 PROFILE_METHOD="$method" PROFILE_K="$k"
   export PROFILE_CYCLE_PROMPTS=1 PROFILE_MAX_TRACE_SAMPLES=5 PROFILE_ROTATE_PROMPTS=1
   export PROFILE_OUT="$out" PROFILE_TRACE="$trace"
@@ -64,14 +74,15 @@ run_cell() {
 }
 for batch in $BATCHES; do
   for dataset in $DATASETS; do
-    echo "=== dataset=$dataset B$batch: paired AR and EAGLE3 ==="
+    echo "=== dataset=$dataset B$batch: paired AR and $SD_LABEL ==="
     run_cell "$dataset" "$batch" ar 0
-    for k in $DRAFT_LENGTHS; do run_cell "$dataset" "$batch" eagle3 "$k"; done
+    for k in $DRAFT_LENGTHS; do run_cell "$dataset" "$batch" "$SD_KEY" "$k"; done
   done
 done
-if [[ "$SMOKE" == 0 ]]; then
-  PROFILE_RESULTS_DIR="$ROOT" python /opt/experiment/analyze_expansion_v3.py > "$ROOT/analysis.log" 2>&1 || exit $?
+if [ "$SMOKE" -eq 0 ]; then
+  PROFILE_RESULTS_DIR="$ROOT" PROFILE_MATRIX_SD_KEY="$SD_KEY" PROFILE_MATRIX_SD_LABEL="$SD_LABEL" \
+    python "${PROFILE_ANALYZER:-/opt/experiment/analyze_expansion_v3.py}" > "$ROOT/analysis.log" 2>&1 || exit $?
   cat "$ROOT/matrix_status.json"
 fi
 echo "CORE_MATRIX_FAILURES=$FAILURES"
-[[ "$FAILURES" == 0 ]]
+[ "$FAILURES" -eq 0 ]

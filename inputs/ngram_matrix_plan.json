@@ -1,0 +1,22 @@
+{
+  "goal": "AR vs Ngram full RTX 4060 matrix",
+  "target_model": "Qwen3-8B-AWQ",
+  "speculative_method": "ngram_gpu",
+  "prompt_lookup_min": 2,
+  "prompt_lookup_max": 4,
+  "datasets": {
+    "instructcoder": {"file": "instructcoder_5_unique.jsonl", "samples": 5},
+    "sharegpt": {"file": "sharegpt_5_unique.jsonl", "samples": 5}
+  },
+  "concurrency": [1, 2, 4, 6, 8],
+  "draft_lengths": [1, 2, 4, 6, 8],
+  "baseline": "AR",
+  "measured_repeats": 5,
+  "expected_cells": 60,
+  "expected_generations": 300,
+  "max_tokens": 48,
+  "max_model_len": 256,
+  "max_num_batched_tokens": 256,
+  "gpu_memory_utilization": 0.86,
+  "prompt_policy": "five fixed prompts; rotate paired repeat windows; cycle prompts when B exceeds five"
+}

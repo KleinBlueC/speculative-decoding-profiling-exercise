@@ -1,0 +1,29 @@
+{
+  "run_date": "2026-11-29",
+  "gpu": "NVIDIA GeForce RTX 4060 8 GiB",
+  "driver_reported_by_nvidia_smi": "610.88",
+  "docker_image": "kleinbluecqh/profile-vllm-sd:latest",
+  "docker_image_id": "sha256:a9228f10ceacfb32a40dc824691c610d3fa3aed439c50391efd2c9a248c63e3e",
+  "docker_repo_digest": "kleinbluecqh/profile-vllm-sd@sha256:94d6b5d2f3138fa74e73fe73fad7eeec108eac82ad2ddc6ecefdc2292a752f19",
+  "vllm": "0.32.0",
+  "pytorch": "2.13.0+cu130",
+  "target_model_revision": "Qwen/Qwen3-8B-AWQ@4da05a8edb55c6046cce958586c33b61da07bb79",
+  "method": "ngram_gpu",
+  "prompt_lookup_min": 2,
+  "prompt_lookup_max": 4,
+  "concurrency": [1, 2, 4, 6, 8],
+  "draft_lengths": [1, 2, 4, 6, 8],
+  "repeats_per_cell": 5,
+  "datasets": ["instructcoder", "sharegpt"],
+  "max_tokens": 48,
+  "gpu_memory_utilization": 0.86,
+  "outcome": {
+    "expected_cells": 60,
+    "completed_cells": 60,
+    "expected_runs": 300,
+    "completed_runs": 300,
+    "paired_correctness_checks": 250,
+    "token_exact_checks": 250,
+    "failed_cells": 0
+  }
+}

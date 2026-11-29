@@ -4,6 +4,8 @@ When does EAGLE3 lose its throughput advantage over autoregressive decoding, and
 
 [Full report and figures](results/REPORT.md) · [Chinese results synthesis](results/COMPLETE_RESULTS.md) · [Cell summary](results/cell_summary.csv) · [Completion and correctness](results/matrix_status.json)
 
+Ngram matrix results and the method comparison are in [results/ngram/REPORT.md](results/ngram/REPORT.md).
+
 ## Experiment
 
 - RTX 4060 8 GiB, Qwen3-8B-AWQ, EAGLE3, vLLM 0.32.0, PyTorch 2.13.0+cu130.
@@ -45,3 +47,21 @@ scripts/reproduce-archived-results.sh
 `results/evidence.zip` holds the recorded outputs, phase timing, acceptance events, and allocator log lines required by the analyzer. The report and charts are included in the repository; this command verifies that the included data and figures are reconstructible from the archived run evidence. The plotting script reads theoretical per-token KV parameters from `inputs/kv_model.json`. The GPU runtime does not require Matplotlib.
 
 For a fresh GPU run, mount the exact models and traces as described above. The full raw model weights are intentionally external and their exact revisions and checksums are recorded in [provenance.json](inputs/provenance.json).
+
+## Ngram matrix
+
+The Ngram run uses the same prompt traces, concurrency, output cap and five repeats as the EAGLE3 matrix. It uses vLLM's `ngram_gpu` proposer with `prompt_lookup_min=2` and `prompt_lookup_max=4`. To rerun it, mount the repository scripts over `/workspace` and select the method explicitly:
+
+```bash
+mkdir -p results/ngram-rerun
+docker run --rm --gpus device=0 --ipc=host \
+  -v "$PWD/models:/models:ro" -v "$PWD/inputs:/data:ro" \
+  -v "$PWD/scripts:/workspace:ro" -v "$PWD/results/ngram-rerun:/results" \
+  -e PROFILE_MATRIX_SD_KEY=ngram_gpu -e PROFILE_MATRIX_SD_LABEL=Ngram \
+  -e PROFILE_RUNNER=/workspace/offline_profile_eagle3_matrix.py \
+  -e PROFILE_ANALYZER=/workspace/analyze_expansion_v3.py \
+  --entrypoint /bin/bash kleinbluecqh/profile-vllm-sd:latest \
+  -lc 'bash /workspace/run-matrix.sh'
+```
+
+Use `-lc 'bash /workspace/run-matrix.sh --smoke'` for the B1/InstructCoder AR+Ngram k2 smoke run. The [Ngram plan](inputs/ngram_matrix_plan.json) and [run manifest](results/ngram/run_manifest.json) record the exact configuration and image digest. `results/ngram/` includes all run artifacts, analyzed CSVs, matrix manifest, figures and report. Regenerate analysis and plots with `scripts/analyze-ngram-results.sh` after installing `requirements-analysis.txt`.
