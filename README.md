@@ -1,67 +1,63 @@
-# Speculative Decoding Profiling on RTX 4060
+# Speculative decoding research
 
-When does EAGLE3 lose its throughput advantage over autoregressive decoding, and why? This repository contains the final RTX 4060 experiment. It sweeps concurrency and draft length, then uses decode-step timing and token acceptance to explain the crossover.
+The repository contains two studies: an AR/EAGLE3/Ngram sweep over concurrency and draft length, and a Qwen3-8B-AWQ AR-vs-EAGLE3 layer/kernel profile. Portable Dockerfiles stay at the repository root; each study keeps its own inputs, scripts, and results.
 
-[Full report and figures](results/REPORT.md) · [Chinese results synthesis](results/COMPLETE_RESULTS.md) · [Cell summary](results/cell_summary.csv) · [Completion and correctness](results/matrix_status.json)
+## Repository layout
 
-Ngram matrix results and the method comparison are in [results/ngram/REPORT.md](results/ngram/REPORT.md).
-
-## Experiment
-
-- RTX 4060 8 GiB, Qwen3-8B-AWQ, EAGLE3, vLLM 0.32.0, PyTorch 2.13.0+cu130.
-- Five fixed prompts from each of InstructCoder and ShareGPT. Client concurrency B = 1, 2, 4, 6, 8. Draft length k = 1, 2, 4, 6, 8, plus AR. Five repeats per cell.
-- The archived run completed all 60 cells and 300 repeats. All 250 EAGLE3 comparisons matched paired AR token IDs.
-- At B8, k=2 reached about 1.3× AR throughput, while k=8 fell to about 0.8×. In InstructCoder decode-only steps at B8, increasing k from 2 to 8 raised draft plus verify time from 28.7 to 62.2 ms. The accepted share of proposed tokens fell from 43% to 13%.
-
-## Rerun the GPU matrix
-
-Use Linux x86-64 Docker with NVIDIA GPU passthrough and a CUDA 13 compatible host driver. Stage the exact model revisions from [provenance.json](inputs/provenance.json). Place Qwen3-8B-AWQ files under `models/` and the EAGLE3 drafter under `models/eagle3/`.
-
-### Pull the public image
-
-```bash
-docker pull kleinbluecqh/profile-vllm-sd:latest
+```text
+experiments/
+├── sd_algorithm_sweep/
+│   ├── inputs/                 # fixed InstructCoder / ShareGPT samples and plans
+│   ├── scripts/                # run, analyze, plot, and reproduce tools
+│   └── results/
+│       ├── ar/                 # paired AR reference runs
+│       ├── eagle3/              # EAGLE3 runs, detailed analysis, and evidence
+│       ├── ngram/               # Ngram runs, detailed analysis, and figures
+│       └── summary/             # unified AR/EAGLE3/Ngram report and joined comparison table
+└── qwen3_layer_kernel_profile/
+    ├── scripts/                 # Nsys export, NCU capture, and analysis
+    └── results/                 # AR/EAGLE3 traces, NCU reports, and findings
 ```
 
-The Dockerfile is also a standalone build recipe based on the public NVIDIA CUDA image. It installs the pinned PyTorch and vLLM versions and does not depend on a local project image. Build it with `docker build -t profile-vllm-sd:local .` if you want to rebuild from source.
+The sweep's result folders are algorithm-oriented. AR reference runs are split by the paired experiment under `results/ar/runs/eagle3_reference/` and `results/ar/runs/ngram_reference/`; EAGLE3 and Ngram each keep their own method runs under their respective `runs/` directory. See the [sweep guide](experiments/sd_algorithm_sweep/README.md) for the folder-level details. The layer/kernel study reuses the fixed prompts under `experiments/sd_algorithm_sweep/inputs/`.
+
+## AR / EAGLE3 / Ngram sweep
+
+The archived study compares AR, EAGLE3, and Ngram on five InstructCoder and five ShareGPT samples, across B=1/2/4/6/8 and k=1/2/4/6/8, with five repeats. The unified comparison of AR, EAGLE3, and Ngram is in [`experiments/sd_algorithm_sweep/results/summary/REPORT.md`](experiments/sd_algorithm_sweep/results/summary/REPORT.md), with all 50 paired dataset/concurrency/k rows in [`algorithm_comparison.csv`](experiments/sd_algorithm_sweep/results/summary/algorithm_comparison.csv). The complete synthesis is [`COMPLETE_RESULTS.md`](experiments/sd_algorithm_sweep/results/summary/COMPLETE_RESULTS.md). Algorithm-specific diagnostics are in [`EAGLE3`](experiments/sd_algorithm_sweep/results/eagle3/COMPLETE_RESULTS.md) and [`Ngram`](experiments/sd_algorithm_sweep/results/ngram/REPORT.md).
+
+The public runtime image is `kleinbluecqh/profile-vllm-sd:latest`. Stage the exact checkpoints listed in [`provenance.json`](experiments/sd_algorithm_sweep/inputs/provenance.json), mount Qwen3-8B-AWQ at `/models` and the EAGLE3 drafter at `/models/eagle3`, then run one algorithm at a time from the repository root:
 
 ```bash
+mkdir -p models experiments/sd_algorithm_sweep/results
 IMAGE=kleinbluecqh/profile-vllm-sd:latest
-mkdir -p runs
 docker run --rm --gpus device=0 --ipc=host \
-  -v "$PWD/models:/models:ro" -v "$PWD/inputs:/data:ro" \
-  -v "$PWD/runs:/results" "$IMAGE" --smoke
-```
-
-Remove `--smoke` to run all 60 cells. Completed cells are skipped on resume. Start with an empty `runs/` when switching GPUs or runtimes. The archived results used PyTorch 2.13.0+cu130 and vLLM 0.32.0. Timings depend on the GPU and runtime.
-
-## Rebuild the archived analysis without a GPU
-
-This recreates every derived CSV and all 35 PNGs from the archived raw evidence, checks the CSV rows against the checked-in data, and verifies that the PNGs are byte-identical. It also leaves the expanded raw evidence and generated outputs in `reproduced-results/`.
-
-```bash
-python3 -m pip install -r requirements-analysis.txt
-scripts/reproduce-archived-results.sh
-```
-
-`results/evidence.zip` holds the recorded outputs, phase timing, acceptance events, and allocator log lines required by the analyzer. The report and charts are included in the repository; this command verifies that the included data and figures are reconstructible from the archived run evidence. The plotting script reads theoretical per-token KV parameters from `inputs/kv_model.json`. The GPU runtime does not require Matplotlib.
-
-For a fresh GPU run, mount the exact models and traces as described above. The full raw model weights are intentionally external and their exact revisions and checksums are recorded in [provenance.json](inputs/provenance.json).
-
-## Ngram matrix
-
-The Ngram run uses the same prompt traces, concurrency, output cap and five repeats as the EAGLE3 matrix. It uses vLLM's `ngram_gpu` proposer with `prompt_lookup_min=2` and `prompt_lookup_max=4`. To rerun it, mount the repository scripts over `/workspace` and select the method explicitly:
-
-```bash
-mkdir -p results/ngram-rerun
-docker run --rm --gpus device=0 --ipc=host \
-  -v "$PWD/models:/models:ro" -v "$PWD/inputs:/data:ro" \
-  -v "$PWD/scripts:/workspace:ro" -v "$PWD/results/ngram-rerun:/results" \
-  -e PROFILE_MATRIX_SD_KEY=ngram_gpu -e PROFILE_MATRIX_SD_LABEL=Ngram \
+  -v "$PWD/models:/models:ro" \
+  -v "$PWD/experiments/sd_algorithm_sweep/inputs:/data:ro" \
+  -v "$PWD/experiments/sd_algorithm_sweep/scripts:/workspace:ro" \
+  -v "$PWD/experiments/sd_algorithm_sweep/results:/results" \
   -e PROFILE_RUNNER=/workspace/offline_profile_eagle3_matrix.py \
   -e PROFILE_ANALYZER=/workspace/analyze_expansion_v3.py \
-  --entrypoint /bin/bash kleinbluecqh/profile-vllm-sd:latest \
-  -lc 'bash /workspace/run-matrix.sh'
+  -e PROFILE_MATRIX_SD_KEY=eagle3 \
+  --entrypoint /bin/bash "$IMAGE" -lc 'bash /workspace/run-matrix.sh'
 ```
 
-Use `-lc 'bash /workspace/run-matrix.sh --smoke'` for the B1/InstructCoder AR+Ngram k2 smoke run. The [Ngram plan](inputs/ngram_matrix_plan.json) and [run manifest](results/ngram/run_manifest.json) record the exact configuration and image digest. `results/ngram/` includes all run artifacts, analyzed CSVs, matrix manifest, figures and report. Regenerate analysis and plots with `scripts/analyze-ngram-results.sh` after installing `requirements-analysis.txt`.
+Set `PROFILE_MATRIX_SD_KEY=ngram_gpu` for the Ngram matrix. Use `-lc 'bash /workspace/run-matrix.sh --smoke'` for a one-cell setup check. Runs and analysis are written beneath the corresponding algorithm folder; AR pairing data goes into the AR result folder. Existing public `:latest` and local `:profile-tools` image details are recorded in [`container-image.json`](experiments/sd_algorithm_sweep/inputs/container-image.json).
+
+### Reproduce the archived sweep analysis
+
+The archived EAGLE3 raw evidence is [`evidence.zip`](experiments/sd_algorithm_sweep/results/eagle3/evidence.zip). Rebuild the summary tables and figures without a GPU:
+
+```bash
+python3 -m pip install -r experiments/sd_algorithm_sweep/requirements-analysis.txt
+bash experiments/sd_algorithm_sweep/scripts/reproduce-archived-results.sh
+python3 experiments/sd_algorithm_sweep/scripts/build_story_report.py
+python3 experiments/sd_algorithm_sweep/scripts/build_academic_report.py
+```
+
+The integrated English PDF is written to `output/pdf/SD_When_Why_Profile_Bottleneck_Report.pdf`. The academic-style Word report is written to `output/docx/Speculative_Decoding_When_Why_Profiling_Study.docx`.
+
+## Qwen3-8B-AWQ AR vs EAGLE3 layer/kernel profile
+
+This is a separate B=1, EAGLE3 k=2 versus AR case study using Nsight Systems for layer attribution and Nsight Compute for the selected kernel counters. The locally validated image is `kleinbluecqh/profile-vllm-sd:profile-tools`; it contains Nsys and NCU. The case commands, sample choice, and capture flow are in [`qwen3_layer_kernel_profile/README.md`](experiments/qwen3_layer_kernel_profile/README.md). The resulting report and raw profiles are in [`qwen3_layer_kernel_profile/results/RESULTS.md`](experiments/qwen3_layer_kernel_profile/results/RESULTS.md).
+
+The profile image's public pull path is `kleinbluecqh/profile-vllm-sd:profile-tools`; publication is pending. Once uploaded, pull it with `docker pull kleinbluecqh/profile-vllm-sd:profile-tools`. The matching local image has been validated on the RTX 4060 and was used for the recorded case. For a portable rebuild from the public CUDA base, use the root [`Dockerfile`](Dockerfile) with the same tag. That standalone network build has not been validated on this WSL host and pins different Nsight versions; both image versions are listed in [`container-image.json`](experiments/sd_algorithm_sweep/inputs/container-image.json).

@@ -1,0 +1,32 @@
+{
+  "release_tag": "kleinbluecqh/profile-vllm-sd:latest",
+  "image_id": "sha256:a9228f10ceacfb32a40dc824691c610d3fa3aed439c50391efd2c9a248c63e3e",
+  "source_image_id": "sha256:a8b8c68909986a2de87a9796012c158387bdc9664725aa58c855449f635eb8f0",
+  "archive_name": "csci5540-4060-matrix-slim.tar.gz",
+  "archive_compressed_bytes": 4278384657,
+  "archive_sha256": "12d3263f6d4cdaa387bcee7c69bb83acf9b212dd13bc9f0e8a8af05583538900",
+  "software": {
+    "vllm": "0.32.0",
+    "pytorch": "2.13.0+cu130",
+    "cuda_runtime": "13.0"
+  },
+  "local_profile_image": {
+    "tag": "kleinbluecqh/profile-vllm-sd:profile-tools",
+    "image_id": "sha256:5ced83861544bef4a5be2282e1168d337314c96d97f8725fa537469dfb9e9890",
+    "size_bytes": 9403031334,
+    "built_from": "local offline rebuild; machine-specific builder recipe omitted",
+    "nsight_systems": "2025.5.1.121",
+    "nsight_compute": "2025.3.1.0",
+    "intended_public_tag": "kleinbluecqh/profile-vllm-sd:profile-tools",
+    "publication_status": "owner plans to push",
+    "gpu_smoke_test": "RTX 4060, 24 SM, CUDA available",
+    "tensorrt_llm_python_package": false
+  },
+  "notes": [
+    "The archive is intentionally not vendored into this source repository.",
+    "The report data and analysis can be fully reproduced from results/summary/evidence.zip without Docker or GPU.",
+    "The public latest image supports the macro matrix; fine-grained profiling requires a profile-tools image with Nsight Systems and Nsight Compute, plus the exact checkpoints and an NVIDIA GPU-enabled Docker engine.",
+    "The standalone Dockerfile build path and the locally validated offline profile image use different Nsight versions; see local_profile_image.",
+    "The public pull reference is kleinbluecqh/profile-vllm-sd:latest."
+  ]
+}
