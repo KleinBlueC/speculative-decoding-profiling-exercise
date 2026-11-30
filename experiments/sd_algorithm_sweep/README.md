@@ -75,14 +75,16 @@ docker run --rm --gpus device=0 --ipc=host \
   -e PROFILE_ANALYZER=/workspace/analysis/analyze_expansion_v3.py \
   -e PROFILE_MATRIX_SD_KEY=eagle3 \
   --entrypoint /bin/bash kleinbluecqh/profile-vllm-sd:profile-tools \
-  -lc 'bash /workspace/runtime/run-long-workloads.sh'
+  -lc 'bash /workspace/runtime/run-selected-workloads.sh'
 ```
 
-The wrapper writes to `/results/long_workload_sweep/` by default and preserves deterministic per-repeat prompt draws. ShareGPT uses natural stopping with a 1,024-token safety cap and B=1/2/4/6/8; CNN uses an 8,192-token cap and the same batch sizes; GSM8K uses natural stopping with a 2,048-token cap and B=1/2/4/6/8. This cap is well above the selected pool's longest reference solution (360 tokens), while still bounding unusually verbose generations. `PROFILE_SHAREGPT_MAX_TOKENS`, `PROFILE_CNN_MAX_TOKENS`, `PROFILE_GSM8K_MAX_TOKENS`, and matching `*_BATCHES` settings can tune the profiles.
+The wrapper writes low-instrumentation E2E results under `/results/long_workload_sweep/<dataset>/benchmark/` by default and preserves deterministic per-repeat prompt draws. ShareGPT uses natural stopping with a 1,024-token safety cap and B=1/2/4/6/8; CNN uses an 8,192-token cap and the same batch sizes; GSM8K uses natural stopping with a 2,048-token cap and B=1/2/4/6/8. This cap is well above the selected pool's longest reference solution (360 tokens), while still bounding unusually verbose generations. `PROFILE_SHAREGPT_MAX_TOKENS`, `PROFILE_CNN_MAX_TOKENS`, `PROFILE_GSM8K_MAX_TOKENS`, and matching `*_BATCHES` settings can tune the profiles.
+
+The default `PROFILE_RUN_MODE=benchmark` disables per-stage hooks and CUDA synchronization. `analyze_expansion_v3.py` still reports E2E latency, throughput, and token-exactness; stage timing columns are empty in this mode. For stage diagnosis, use `PROFILE_RUN_MODE=nsys` on a small selection of datasets, batches, and draft lengths; this enables NVTX hooks without the synchronization-based stage timer and writes Nsight reports under a separate `nsys/` result directory. The root README has a sample command. Nsight stage durations can overlap, and nested NVTX ranges must not be added together as if they partitioned E2E time.
 
 ## Run and analyze
 
-From the repository root, use the selected three-dataset command in the [root README](../../README.md); it invokes `run-long-workloads.sh` so each dataset gets its own batch and output settings. Set `PROFILE_MATRIX_SD_KEY=eagle3` or `PROFILE_MATRIX_SD_KEY=ngram_gpu` to choose the speculative method. The archived fixed-48-token InstructCoder/ShareGPT results remain available in the results tree; the current runner is focused on the selected three-dataset matrix.
+From the repository root, use the selected three-dataset command in the [root README](../../README.md); it invokes `run-selected-workloads.sh` so each dataset gets its own batch and output settings. Set `PROFILE_MATRIX_SD_KEY=eagle3` or `PROFILE_MATRIX_SD_KEY=ngram_gpu` to choose the speculative method. The archived fixed-48-token InstructCoder/ShareGPT results remain available in the results tree; the current runner is focused on the selected three-dataset matrix.
 
 To regenerate Ngram's tables and figures from its raw runs:
 

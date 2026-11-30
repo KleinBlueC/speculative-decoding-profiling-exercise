@@ -42,10 +42,29 @@ docker run --rm --gpus device=0 --ipc=host \
   -e PROFILE_LONG_RESULTS_ROOT=/results/selected_three_dataset \
   -e PROFILE_RANDOM_SEED=1729 \
   -e PROFILE_MATRIX_SD_KEY=eagle3 \
-  --entrypoint /bin/bash "$IMAGE" -lc 'bash /workspace/runtime/run-long-workloads.sh'
+  --entrypoint /bin/bash "$IMAGE" -lc 'bash /workspace/runtime/run-selected-workloads.sh'
 ```
 
-Set `PROFILE_MATRIX_SD_KEY=ngram_gpu` for the Ngram matrix. Use `-lc 'bash /workspace/runtime/run-matrix.sh --smoke'` for a one-cell setup check. The selected three-dataset runner uses a per-dataset batch/output plan and writes separate results beneath `/results/selected_three_dataset/`; AR pairing data goes into the AR result folder. The canonical published image is recorded in [`container-image.json`](experiments/sd_algorithm_sweep/inputs/container-image.json).
+Set `PROFILE_MATRIX_SD_KEY=ngram_gpu` for the Ngram matrix. Use `-lc 'bash /workspace/runtime/run-matrix.sh --smoke'` for a one-cell setup check. The selected three-dataset runner uses a per-dataset batch/output plan and writes low-instrumentation E2E results beneath `/results/selected_three_dataset/<dataset>/benchmark/`; AR pairing data goes into the matching AR result folder. This mode disables stage hooks and per-stage CUDA synchronization. The canonical published image is recorded in [`container-image.json`](experiments/sd_algorithm_sweep/inputs/container-image.json).
+
+For a separate Nsight Systems diagnostic, choose a small case and invoke the matrix runner directly:
+
+```bash
+docker run --rm --gpus device=0 --ipc=host \
+  -v "$PWD/models:/models:ro" \
+  -v "$PWD/experiments/sd_algorithm_sweep/inputs:/data:ro" \
+  -v "$PWD/experiments/sd_algorithm_sweep/scripts:/workspace:ro" \
+  -v "$PWD/experiments/sd_algorithm_sweep/results:/results" \
+  -e PROFILE_RUN_MODE=nsys \
+  -e PROFILE_RESULTS_ROOT=/results/diagnostics/cnn \
+  -e PROFILE_MATRIX_DATASETS=cnn_dailymail \
+  -e PROFILE_MATRIX_BATCHES=1 \
+  -e PROFILE_MATRIX_DRAFT_LENGTHS=4 \
+  -e PROFILE_MATRIX_SD_KEY=eagle3 \
+  --entrypoint /bin/bash "$IMAGE" -lc 'bash /workspace/runtime/run-matrix.sh'
+```
+
+This captures paired AR and EAGLE3 k=4 runs beneath `/results/diagnostics/cnn/nsys/`. Nsight captures can perturb timing; use them to inspect stages and kernels, not as the reported throughput numbers.
 
 ### Reproduce the archived sweep analysis
 

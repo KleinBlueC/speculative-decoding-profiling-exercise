@@ -203,5 +203,5 @@
   "draft_model": "/models/eagle3",
   "capture": "per-step timing/memory/acceptance/correctness; no Nsight kernel capture at this macro stage",
   "prompt_policy": "Each repeat samples B unique prompts without replacement from the fixed 30-row dataset pool using base seed 1729 plus deterministic dataset/B/repeat salts. AR and SD use the same dataset/B/repeat sample IDs. ShareGPT uses only the first user turn from a multi-turn source conversation.",
-  "matrix_note": "Datasets are nested by workload category. GSM8K replaces AIME to preserve math reasoning with a capped moderate-length output workload. The selected matrix is run by scripts/runtime/run-long-workloads.sh."
+  "matrix_note": "Datasets are nested by workload category. GSM8K replaces AIME to preserve math reasoning with a capped moderate-length output workload. The selected matrix is run by scripts/runtime/run-selected-workloads.sh."
 }

@@ -8,21 +8,27 @@ DATASETS="${PROFILE_MATRIX_DATASETS:-sharegpt cnn_dailymail gsm8k}"
 DRAFT_LENGTHS="${PROFILE_MATRIX_DRAFT_LENGTHS:-1 2 4 6 8}"
 SD_KEY="${PROFILE_MATRIX_SD_KEY:-eagle3}"
 SD_LABEL="${PROFILE_MATRIX_SD_LABEL:-EAGLE3}"
+RUN_MODE="${PROFILE_RUN_MODE:-benchmark}"
+case "$RUN_MODE" in
+  benchmark) ;;
+  nsys) ;;
+  *) echo "PROFILE_RUN_MODE must be benchmark or nsys" >&2; exit 2 ;;
+esac
 case "$SD_KEY" in
   eagle3) SD_METHOD=eagle3; RESULTS_SUBDIR=eagle3 ;;
   ngram_gpu) SD_METHOD=ngram_gpu; RESULTS_SUBDIR=ngram; SD_LABEL="${PROFILE_MATRIX_SD_LABEL:-Ngram}" ;;
   *) echo "PROFILE_MATRIX_SD_KEY must be eagle3 or ngram_gpu" >&2; exit 2 ;;
 esac
-ROOT="$RESULTS_ROOT/$RESULTS_SUBDIR"
+ROOT="$RESULTS_ROOT/$RUN_MODE/$RESULTS_SUBDIR"
 RUNS_ROOT="$ROOT/runs"
-AR_REFERENCE_ROOT="$RESULTS_ROOT/ar/runs/${RESULTS_SUBDIR}_reference"
+AR_REFERENCE_ROOT="$RESULTS_ROOT/$RUN_MODE/ar/runs/${RESULTS_SUBDIR}_reference"
 SMOKE=0
 case "${1:-}" in
   "") ;;
   --smoke)
-    ROOT="$RESULTS_ROOT/$RESULTS_SUBDIR/smoke"
+    ROOT="$RESULTS_ROOT/$RUN_MODE/$RESULTS_SUBDIR/smoke"
     RUNS_ROOT="$ROOT/runs"
-    AR_REFERENCE_ROOT="$RESULTS_ROOT/ar/smoke/${RESULTS_SUBDIR}_reference"
+    AR_REFERENCE_ROOT="$RESULTS_ROOT/$RUN_MODE/ar/smoke/${RESULTS_SUBDIR}_reference"
     BATCHES=1; DATASETS=instructcoder; DRAFT_LENGTHS=2; SMOKE=1 ;;
   *) echo "Usage: run-matrix.sh [--smoke]" >&2; exit 2 ;;
 esac
@@ -59,8 +65,14 @@ run_cell() {
   printf '{"dataset":"%s","concurrency":%s,"method":"%s","k":%s,"status":"running","started":"%s","repeats_expected":%s}\n' \
     "$dataset" "$batch" "$method" "$k" "$started" "$REPEATS" > "$out/execution_status.json"
   export VLLM_ENABLE_V1_MULTIPROCESSING=0
-  export PROFILE_STAGE_HOOKS=1 PROFILE_LOG_SPEC_METRICS=1 PROFILE_LAYERWISE_NVTX=0
-  export PROFILE_TIMING_MARKERS=1 PROFILE_STEP_TIMING=1 PROFILE_MEASURED_REPEATS="$REPEATS"
+  export PROFILE_RUN_MODE="$RUN_MODE" PROFILE_MEASURED_REPEATS="$REPEATS"
+  if [[ "$RUN_MODE" == benchmark ]]; then
+    export PROFILE_STAGE_HOOKS=0 PROFILE_LOG_SPEC_METRICS=0 PROFILE_STEP_TIMING=0 PROFILE_NVTX=0
+    export PROFILE_TIMING_MARKERS=0
+  else
+    export PROFILE_STAGE_HOOKS=1 PROFILE_LOG_SPEC_METRICS=0 PROFILE_STEP_TIMING=0 PROFILE_NVTX=1
+    export PROFILE_LAYERWISE_NVTX="${PROFILE_LAYERWISE_NVTX:-0}" PROFILE_TIMING_MARKERS=1
+  fi
   export PROFILE_WARMUP_TOKENS=32 PROFILE_BATCHES="$batch" PROFILE_CONCURRENCY="$batch"
   configure_workload_profile "$dataset"
   export PROFILE_MAX_NUM_SEQS="$batch" PROFILE_MAX_TOKENS="$WORKLOAD_MAX_TOKENS"
@@ -74,7 +86,12 @@ run_cell() {
   export PROFILE_OUT="$out" PROFILE_TRACE="$trace"
   echo "START dataset=$dataset B$batch method=$method k=$k repeats=$REPEATS $(date -Is)"
   local rc=0
-  python "$RUNNER" > "$out/run.log" 2>&1 || rc=$?
+  if [[ "$RUN_MODE" == nsys ]]; then
+    nsys profile --trace=cuda,nvtx,osrt --sample=none --force-overwrite=true \
+      --output="$out/nsys" python "$RUNNER" > "$out/run.log" 2>&1 || rc=$?
+  else
+    python "$RUNNER" > "$out/run.log" 2>&1 || rc=$?
+  fi
   echo "$rc" > "$out/exitcode"
   if [[ "$rc" -eq 0 ]]; then
     printf '{"dataset":"%s","concurrency":%s,"method":"%s","k":%s,"status":"completed","started":"%s","finished":"%s","repeats_expected":%s}\n' \

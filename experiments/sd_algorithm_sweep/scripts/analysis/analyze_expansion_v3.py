@@ -35,6 +35,11 @@ def write_csv(path, rows):
         writer.writerows(rows)
 
 
+def mean_optional(values):
+    available = [value for value in values if value is not None]
+    return statistics.mean(available) if available else None
+
+
 def folder_for(dataset, batch, method, k):
     base = AR_RUNS_ROOT if method == "ar" else RUNS_ROOT
     return base / dataset / f"b{batch}" / f"{method}_k{k}"
@@ -64,6 +69,7 @@ def parse_memory(path):
 
 
 def main():
+    expect_step_timings = os.environ.get("PROFILE_STEP_TIMING", "1") == "1"
     runs, steps, acceptance, correctness = [], [], [], []
     missing = []
     ar_outputs = {}
@@ -81,10 +87,11 @@ def main():
                 folder = folder_for(dataset, batch, method, k)
                 for repeat in REPEATS:
                     result_path, timing_path, metrics_path = artifact_paths(folder, method, k, batch, repeat)
-                    if not all(p.exists() for p in (result_path, timing_path)):
+                    if not result_path.exists() or (expect_step_timings and not timing_path.exists()):
                         missing.append({"dataset": dataset, "concurrency": batch, "method": label, "repeat": repeat})
                         continue
-                    result, timing = read_json(result_path), read_json(timing_path)
+                    result = read_json(result_path)
+                    timing = read_json(timing_path) if timing_path.exists() else {}
                     outputs = result.get("results", [])
                     decode_durations = defaultdict(float)
                     per_run_steps = []
@@ -116,7 +123,7 @@ def main():
                             decode_steps.append(row)
                             for stage, value in zip(STAGES, values):
                                 decode_durations[stage] += value
-                    if not per_run_steps:
+                    if expect_step_timings and not per_run_steps:
                         missing.append({"dataset": dataset, "concurrency": batch, "method": label,
                                         "repeat": repeat, "reason": "no scheduler steps"})
                         continue
@@ -131,10 +138,10 @@ def main():
                            "completion_tokens": completion_tokens,
                            "e2e_ms": elapsed * 1000, "tokens_per_second": completion_tokens / elapsed,
                            "mean_step_ms": statistics.mean(x["step_ms"] for x in decode_steps) if decode_steps else None,
-                           "scheduler_wall_ms": sum(x["step_ms"] for x in per_run_steps),
-                           "scheduler_to_outer_wall_pct": 100 * sum(x["step_ms"] for x in per_run_steps) / (elapsed * 1000),
-                           "mean_step_share_pct": {s: statistics.mean(x[f"{s.lower()}_share_pct"] for x in decode_steps) if decode_steps else None for s in STAGES},
-                           "aggregate_share_pct": {s: 100 * decode_durations[s] / sum(x["step_ms"] for x in decode_steps) if decode_steps else None for s in STAGES},
+                           "scheduler_wall_ms": sum(x["step_ms"] for x in per_run_steps) if per_run_steps else None,
+                           "scheduler_to_outer_wall_pct": (100 * sum(x["step_ms"] for x in per_run_steps) / (elapsed * 1000) if per_run_steps else None),
+                           "mean_step_share_pct": {s: mean_optional(x[f"{s.lower()}_share_pct"] for x in decode_steps) for s in STAGES},
+                           "aggregate_share_pct": {s: (100 * decode_durations[s] / sum(x["step_ms"] for x in decode_steps) if decode_steps else None) for s in STAGES},
                            "memory": memory, "trace_sha256": result.get("trace_sha256"),
                            "prompt_reuse_policy": result.get("prompt_reuse_policy"),
                            "max_num_seqs": result.get("max_num_seqs"),
@@ -174,15 +181,15 @@ def main():
                "e2e_ms_sd": statistics.stdev(x["e2e_ms"] for x in items) if len(items)>1 else 0,
                "tokens_per_second_mean": statistics.mean(x["tokens_per_second"] for x in items),
                "tokens_per_second_sd": statistics.stdev(x["tokens_per_second"] for x in items) if len(items)>1 else 0,
-               "mean_step_ms": statistics.mean(x["mean_step_ms"] for x in items),
-               "scheduler_to_outer_wall_pct_mean": statistics.mean(x["scheduler_to_outer_wall_pct"] for x in items),
+               "mean_step_ms": mean_optional(x["mean_step_ms"] for x in items),
+               "scheduler_to_outer_wall_pct_mean": mean_optional(x["scheduler_to_outer_wall_pct"] for x in items),
                "loaded_weights_gib": statistics.mean(x["memory"]["loaded_weights_gib"] for x in items if x["memory"].get("loaded_weights_gib") is not None) if any(x["memory"].get("loaded_weights_gib") is not None for x in items) else None,
                "consumed_gib": statistics.mean(x["memory"]["consumed_gib"] for x in items if x["memory"].get("consumed_gib") is not None) if any(x["memory"].get("consumed_gib") is not None for x in items) else None,
                "kv_capacity_tokens": statistics.mean(x["memory"]["kv_capacity_tokens"] for x in items if x["memory"].get("kv_capacity_tokens") is not None) if any(x["memory"].get("kv_capacity_tokens") is not None for x in items) else None,
                "kv_budget_gib": statistics.mean(x["memory"]["kv_budget_gib"] for x in items if x["memory"].get("kv_budget_gib") is not None) if any(x["memory"].get("kv_budget_gib") is not None for x in items) else None}
         for stage in STAGES:
-            row[f"{stage.lower()}_step_share_pct_mean"] = statistics.mean(x["mean_step_share_pct"][stage] for x in items)
-            row[f"{stage.lower()}_aggregate_share_pct_mean"] = statistics.mean(x["aggregate_share_pct"][stage] for x in items)
+            row[f"{stage.lower()}_step_share_pct_mean"] = mean_optional(x["mean_step_share_pct"][stage] for x in items)
+            row[f"{stage.lower()}_aggregate_share_pct_mean"] = mean_optional(x["aggregate_share_pct"][stage] for x in items)
         summaries.append(row)
 
     summary_index = {(x["dataset"], x["concurrency"], x["method"]): x for x in summaries}

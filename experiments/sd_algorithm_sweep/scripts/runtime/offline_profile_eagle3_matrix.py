@@ -159,8 +159,10 @@ def main():
                 stage_hooks.reset_spec_metrics()
             if os.environ.get("PROFILE_STEP_TIMING") == "1" and "stage_hooks" in globals():
                 stage_hooks.reset_step_timings()
-            nvtx_name = f"measured_generate_{method}_k{k}_b{concurrency}_r{measurement_repeat}"
-            torch.cuda.nvtx.range_push(nvtx_name)
+            nvtx_enabled = os.environ.get("PROFILE_NVTX", "1") == "1"
+            if nvtx_enabled:
+                nvtx_name = f"measured_generate_{method}_k{k}_b{concurrency}_r{measurement_repeat}"
+                torch.cuda.nvtx.range_push(nvtx_name)
             if os.environ.get("PROFILE_TIMING_MARKERS") == "1":
                 print(f"MEASURED_GENERATION_START_UTC={datetime.now(timezone.utc).isoformat()}", flush=True)
             # Use a monotonic clock for elapsed latency; wall-clock adjustments can
@@ -173,7 +175,8 @@ def main():
                 stage_hooks.flush_step_timing()
             if os.environ.get("PROFILE_TIMING_MARKERS") == "1":
                 print(f"MEASURED_GENERATION_END_UTC={datetime.now(timezone.utc).isoformat()}", flush=True)
-            torch.cuda.nvtx.range_pop()
+            if nvtx_enabled:
+                torch.cuda.nvtx.range_pop()
             records = []
             for i, item in enumerate(results):
                 result = item.outputs[0]
