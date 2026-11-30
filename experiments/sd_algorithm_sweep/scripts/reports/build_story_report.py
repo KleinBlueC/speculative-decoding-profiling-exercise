@@ -9,7 +9,7 @@ from reportlab.lib.units import inch
 from reportlab.graphics.shapes import Drawing, String, Line, Circle, Rect
 from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, PageBreak, Table, TableStyle, Image
 
-ROOT=Path(__file__).resolve().parents[3]
+ROOT=Path(__file__).resolve().parents[4]
 BASE=ROOT/"experiments"/"sd_algorithm_sweep"
 RES=BASE/"results"
 EAGLE=RES/"eagle3"; NGRAM=RES/"ngram"; SUMMARY=RES/"summary"

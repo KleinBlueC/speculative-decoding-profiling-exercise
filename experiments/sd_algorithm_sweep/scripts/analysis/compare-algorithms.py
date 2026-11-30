@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Join the EAGLE3 and Ngram sweep summaries against their paired AR baselines."""
 import csv
+import os
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-RESULTS = ROOT / "results"
+ROOT = Path(__file__).resolve().parents[2]
+RESULTS = Path(os.environ.get("PROFILE_COMPARE_RESULTS_DIR", ROOT / "results")).resolve()
 
 
 def read(path):

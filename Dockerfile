@@ -27,10 +27,11 @@ RUN python -m pip install --upgrade pip setuptools wheel \
     && ncu --version
 
 WORKDIR /workspace
-COPY experiments/sd_algorithm_sweep/scripts/stage_hooks.py /workspace/stage_hooks.py
-COPY experiments/sd_algorithm_sweep/scripts/offline_profile_eagle3_matrix.py \
-     experiments/sd_algorithm_sweep/scripts/analyze_expansion_v3.py \
-     experiments/sd_algorithm_sweep/scripts/run-matrix.sh /opt/experiment/
+COPY experiments/sd_algorithm_sweep/scripts/profiling/stage_hooks.py /workspace/profiling/stage_hooks.py
+COPY experiments/sd_algorithm_sweep/scripts/runtime/workload_profiles.sh /opt/experiment/workload_profiles.sh
+COPY experiments/sd_algorithm_sweep/scripts/runtime/offline_profile_eagle3_matrix.py \
+     experiments/sd_algorithm_sweep/scripts/analysis/analyze_expansion_v3.py \
+     experiments/sd_algorithm_sweep/scripts/runtime/run-matrix.sh /opt/experiment/
 
 ENV PATH=/opt/venv/bin:/usr/local/bin:/usr/local/cuda/bin:/usr/local/nvidia/bin:/usr/bin:/bin \
     NVIDIA_VISIBLE_DEVICES=all NVIDIA_DRIVER_CAPABILITIES=compute,utility \

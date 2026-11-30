@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 set -uo pipefail
 RESULTS_ROOT="${PROFILE_RESULTS_ROOT:-/results}"
-TRACE_DIR=/data
-BATCHES="1 2 4 6 8"
-DATASETS="instructcoder sharegpt"
-DRAFT_LENGTHS="1 2 4 6 8"
+TRACE_DIR="${PROFILE_TRACE_DIR:-/data/prompt_traces}"
+source "$(dirname "${BASH_SOURCE[0]}")/workload_profiles.sh"
+BATCHES="${PROFILE_MATRIX_BATCHES:-1}"
+DATASETS="${PROFILE_MATRIX_DATASETS:-sharegpt cnn_dailymail gsm8k}"
+DRAFT_LENGTHS="${PROFILE_MATRIX_DRAFT_LENGTHS:-1 2 4 6 8}"
 SD_KEY="${PROFILE_MATRIX_SD_KEY:-eagle3}"
 SD_LABEL="${PROFILE_MATRIX_SD_LABEL:-EAGLE3}"
 case "$SD_KEY" in
@@ -31,7 +32,7 @@ for f in "${MODEL_FILES[@]}"; do
   [[ -r "$f" ]] || { echo "Missing model file: $f" >&2; exit 2; }
 done
 for dataset in $DATASETS; do
-  f="$TRACE_DIR/${dataset}_5_unique.jsonl"
+  f="$TRACE_DIR/${dataset}_30.jsonl"
   [[ -s "$f" ]] || { echo "Missing prompt trace: $f" >&2; exit 2; }
 done
 mkdir -p "$ROOT"
@@ -41,7 +42,7 @@ if [[ "$SMOKE" == 1 ]]; then REPEATS=1; fi
 FAILURES=0
 run_cell() {
   local dataset="$1" batch="$2" method="$3" k="$4"
-  local trace="$TRACE_DIR/${dataset}_5_unique.jsonl"
+  local trace="$TRACE_DIR/${dataset}_30.jsonl"
   local out
   if [[ "$method" == ar ]]; then
     out="$AR_REFERENCE_ROOT/$dataset/b$batch/${method}_k$k"
@@ -61,12 +62,15 @@ run_cell() {
   export PROFILE_STAGE_HOOKS=1 PROFILE_LOG_SPEC_METRICS=1 PROFILE_LAYERWISE_NVTX=0
   export PROFILE_TIMING_MARKERS=1 PROFILE_STEP_TIMING=1 PROFILE_MEASURED_REPEATS="$REPEATS"
   export PROFILE_WARMUP_TOKENS=32 PROFILE_BATCHES="$batch" PROFILE_CONCURRENCY="$batch"
-  export PROFILE_MAX_NUM_SEQS="$batch" PROFILE_MAX_TOKENS=48
-  export PROFILE_MAX_BATCHED_TOKENS=256 PROFILE_GPU_UTIL=0.86
-  export PROFILE_MAX_LEN=256
+  configure_workload_profile "$dataset"
+  export PROFILE_MAX_NUM_SEQS="$batch" PROFILE_MAX_TOKENS="$WORKLOAD_MAX_TOKENS"
+  export PROFILE_MAX_BATCHED_TOKENS="$WORKLOAD_MAX_BATCHED_TOKENS" PROFILE_GPU_UTIL=0.86
+  export PROFILE_MAX_LEN="$WORKLOAD_MAX_LEN" PROFILE_IGNORE_EOS="$WORKLOAD_IGNORE_EOS"
+  export PROFILE_ENABLE_THINKING="$WORKLOAD_ENABLE_THINKING"
   if [[ "$method" != ar && "$SD_KEY" == eagle3 ]]; then export PROFILE_SPEC_MODEL=/models/eagle3; fi
   export PROFILE_ENFORCE_EAGER=1 PROFILE_METHOD="$method" PROFILE_K="$k"
-  export PROFILE_CYCLE_PROMPTS=1 PROFILE_MAX_TRACE_SAMPLES=5 PROFILE_ROTATE_PROMPTS=1
+  export PROFILE_CYCLE_PROMPTS=0 PROFILE_MAX_TRACE_SAMPLES=30 PROFILE_ROTATE_PROMPTS=0
+  export PROFILE_RANDOM_SEED="${PROFILE_RANDOM_SEED:-1729}"
   export PROFILE_OUT="$out" PROFILE_TRACE="$trace"
   echo "START dataset=$dataset B$batch method=$method k=$k repeats=$REPEATS $(date -Is)"
   local rc=0
@@ -95,6 +99,8 @@ if [ "$SMOKE" -eq 0 ]; then
   PROFILE_RESULTS_DIR="$ROOT" PROFILE_RUNS_DIR="$RUNS_ROOT" \
     PROFILE_AR_RESULTS_DIR="$AR_REFERENCE_ROOT" \
     PROFILE_MATRIX_SD_KEY="$SD_KEY" PROFILE_MATRIX_SD_LABEL="$SD_LABEL" \
+    PROFILE_MATRIX_DATASETS="$DATASETS" PROFILE_MATRIX_BATCHES="$BATCHES" \
+    PROFILE_MATRIX_DRAFT_LENGTHS="$DRAFT_LENGTHS" PROFILE_MATRIX_REPEATS="$REPEATS" \
     python "${PROFILE_ANALYZER:-/opt/experiment/analyze_expansion_v3.py}" > "$ROOT/analysis.log" 2>&1 || exit $?
   cat "$ROOT/matrix_status.json"
 fi

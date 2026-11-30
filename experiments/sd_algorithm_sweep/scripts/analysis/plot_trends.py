@@ -305,7 +305,7 @@ for ds in DATASETS:
     plt.close(fig)
 
 # Theoretical per-token KV cost from the same Qwen3-8B AWQ model manifest.
-mem = json.loads((Path(__file__).resolve().parents[1] / "inputs/kv_model.json").read_text(encoding="utf-8"))
+mem = json.loads((Path(__file__).resolve().parents[2] / "inputs/kv_model.json").read_text(encoding="utf-8"))
 ar_kib = float(mem.get("target_kv_per_token_kib", 144))
 eagle_kib = float(mem.get("eagle3_total_kv_per_token_kib", 148))
 fig, ax = plt.subplots(figsize=(7.2, 4.1))

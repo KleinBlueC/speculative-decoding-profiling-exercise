@@ -2,14 +2,15 @@
 import hashlib
 import json
 import os
+import random
 import sys
 import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-# The runner and shared hooks are mounted together under /workspace in Docker;
-# keep the hook module importable when Python sets sys.path[0] to this file.
-sys.path.insert(0, "/workspace")
+# The runner and shared profiling hooks are mounted under /workspace/runtime
+# and /workspace/profiling in Docker.
+sys.path.insert(0, "/workspace/profiling")
 
 from vllm import LLM, SamplingParams
 import torch
@@ -22,13 +23,14 @@ def main():
     batch_sizes = [int(x) for x in os.environ.get(
         "PROFILE_BATCHES", str(concurrency)).split(",") if x.strip()]
     max_batch = max(batch_sizes)
-    max_trace_samples = int(os.environ.get("PROFILE_MAX_TRACE_SAMPLES", str(max_batch)))
+    max_trace_samples = int(os.environ.get("PROFILE_MAX_TRACE_SAMPLES", "30"))
     max_model_len = int(os.environ.get("PROFILE_MAX_LEN", "768"))
     method = os.environ.get("PROFILE_METHOD", "ngram_gpu")
     k = int(os.environ.get("PROFILE_K", "2"))
     max_tokens = int(os.environ.get("PROFILE_MAX_TOKENS", "48"))
     max_num_seqs = int(os.environ.get("PROFILE_MAX_NUM_SEQS", "8"))
     max_num_batched_tokens = int(os.environ.get("PROFILE_MAX_BATCHED_TOKENS", "512"))
+    ignore_eos = os.environ.get("PROFILE_IGNORE_EOS", "1") == "1"
     output = Path(os.environ.get("PROFILE_OUT", "/workspace/reports/nsys"))
     trace_file = os.environ.get("PROFILE_TRACE", "")
     speculative = ({"method": "ngram_gpu", "num_speculative_tokens": k,
@@ -88,20 +90,22 @@ def main():
             row = json.loads(line)
             messages = row.get("messages")
             if messages:
-                prompt = tokenizer.apply_chat_template(
-                    messages, tokenize=False, add_generation_prompt=True)
+                template_args = {"tokenize": False, "add_generation_prompt": True}
+                if os.environ.get("PROFILE_ENABLE_THINKING") == "1":
+                    template_args["enable_thinking"] = True
+                prompt = tokenizer.apply_chat_template(messages, **template_args)
             else:
                 prompt = row.get("prompt") or row.get("text")
             if not prompt:
                 continue
             token_count = len(tokenizer.encode(prompt, add_special_tokens=False))
-            if token_count + max_tokens <= max_model_len:
+            fits_context = (token_count + max_tokens <= max_model_len) if ignore_eos else token_count < max_model_len
+            if fits_context:
                 source_rows.append({"id": row.get("id") or row.get("source_id"), "prompt": prompt,
                                     "prompt_tokens": token_count})
             if len(source_rows) >= max_trace_samples:
                 break
-        cycle_prompts = os.environ.get("PROFILE_CYCLE_PROMPTS") == "1"
-        if len(source_rows) < max_batch and not cycle_prompts:
+        if len(source_rows) < max_batch:
             raise RuntimeError(f"Only {len(source_rows)} prompts fit; need {max_batch} "
                                f"at max_model_len={max_model_len}, max_tokens={max_tokens}")
         if not source_rows:
@@ -113,7 +117,7 @@ def main():
                         "prompt_tokens": len(tokenizer.encode(prompt))}
                        for i in range(max_batch)]
     logprob_topk = int(os.environ.get("PROFILE_LOGPROBS", "0"))
-    params = SamplingParams(max_tokens=max_tokens, temperature=0, ignore_eos=True,
+    params = SamplingParams(max_tokens=max_tokens, temperature=0, ignore_eos=ignore_eos,
                             logprobs=logprob_topk if logprob_topk > 0 else None)
     warmup_tokens = int(os.environ.get("PROFILE_WARMUP_TOKENS", "8"))
     measured_repeats = int(os.environ.get("PROFILE_MEASURED_REPEATS", "1"))
@@ -123,21 +127,20 @@ def main():
     output.mkdir(parents=True, exist_ok=True)
     trace_hash = hashlib.sha256(Path(trace_file).read_bytes()).hexdigest() if trace_file else None
     for concurrency in batch_sizes:
-        cycle_prompts = os.environ.get("PROFILE_CYCLE_PROMPTS") == "1"
-        if concurrency > len(source_rows) and not cycle_prompts:
+        if concurrency > len(source_rows):
             raise RuntimeError(f"Requested concurrency {concurrency} exceeds {len(source_rows)} prompts")
-        warmup_selected = [source_rows[i % len(source_rows)] for i in range(concurrency)]
+        warmup_selected = source_rows[:concurrency]
         warmup_prompts = [row["prompt"] for row in warmup_selected]
         llm.generate(warmup_prompts, warmup_params)
         torch.cuda.synchronize()
         for measurement_repeat in range(1, measured_repeats + 1):
-            prompt_offset = 0
-            if os.environ.get("PROFILE_ROTATE_PROMPTS") == "1" and len(source_rows) > 1:
-                max_offset = max(0, len(source_rows) - min(concurrency, len(source_rows)))
-                if concurrency > len(source_rows):
-                    max_offset = len(source_rows) - 1
-                prompt_offset = round(max_offset * (measurement_repeat - 1) / max(1, measured_repeats - 1))
-            selected = [source_rows[(prompt_offset + i) % len(source_rows)] for i in range(concurrency)]
+            # Use a stable per-dataset/B/repeat seed. AR and SD runs therefore
+            # receive the same prompt set, while repeats draw independent batches.
+            base_seed = int(os.environ.get("PROFILE_RANDOM_SEED", "1729"))
+            dataset_key = Path(trace_file).stem.encode("utf-8") if trace_file else b"synthetic"
+            dataset_salt = sum((i + 1) * byte for i, byte in enumerate(dataset_key))
+            sample_seed = base_seed + dataset_salt + concurrency * 1000 + measurement_repeat * 100000
+            selected = random.Random(sample_seed).sample(source_rows, concurrency)
             prompts = [row["prompt"] for row in selected]
             suffix_cache_cleared = None
             if method == "suffix" and os.environ.get("PROFILE_CLEAR_SUFFIX_CACHE") == "1":
@@ -198,12 +201,16 @@ def main():
                  "runtime_config": runtime_config,
                  "max_num_seqs": max_num_seqs, "max_model_len": max_model_len,
                  "max_num_batched_tokens": max_num_batched_tokens,
-                  "prompt_reuse_policy": ("cycle_in_source_order" if concurrency > len(source_rows) else "no_reuse"),
-                  "prompt_offset": prompt_offset,
+                 "prompt_reuse_policy": "random_without_replacement",
+                 "runtime_sampling_base_seed": base_seed,
+                 "sample_seed": sample_seed,
+                 "eligible_prompt_count": len(source_rows),
+                 "prompt_pool_size": max_trace_samples,
                   "selected_source_ids": [row.get("id") for row in selected],
                   "unique_source_ids": sorted({row.get("id") for row in selected}),
                  "suffix_cache_cleared_before_measurement": suffix_cache_cleared,
                  "max_tokens": max_tokens, "trace_file": trace_file,
+                 "ignore_eos": ignore_eos,
                  "trace_sha256": trace_hash,
                  "elapsed_s": elapsed, "results": records}, indent=2))
             if os.environ.get("PROFILE_LOG_SPEC_METRICS") == "1" and "stage_hooks" in globals():

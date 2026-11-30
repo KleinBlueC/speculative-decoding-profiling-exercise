@@ -11,12 +11,13 @@ from pathlib import Path
 ROOT = Path(os.environ.get("PROFILE_RESULTS_DIR", "runs")).resolve()
 RUNS_ROOT = Path(os.environ.get("PROFILE_RUNS_DIR", ROOT)).resolve()
 AR_RUNS_ROOT = Path(os.environ.get("PROFILE_AR_RESULTS_DIR", RUNS_ROOT)).resolve()
-DATASETS = ("instructcoder", "sharegpt")
-CONCURRENCY = (1, 2, 4, 6, 8)
-REPEATS = (1, 2, 3, 4, 5)
+DATASETS = tuple(os.environ.get("PROFILE_MATRIX_DATASETS", "sharegpt cnn_dailymail gsm8k").split())
+CONCURRENCY = tuple(int(x) for x in os.environ.get("PROFILE_MATRIX_BATCHES", "1").split())
+REPEATS = tuple(int(x) for x in os.environ.get("PROFILE_MATRIX_REPEATS", "1 2 3 4 5").split())
 SD_KEY = os.environ.get("PROFILE_MATRIX_SD_KEY", "eagle3")
 SD_LABEL = os.environ.get("PROFILE_MATRIX_SD_LABEL", "Ngram" if SD_KEY == "ngram_gpu" else "EAGLE3")
-CELLS = [("ar", 0, "AR")] + [(SD_KEY, k, f"{SD_LABEL} k{k}") for k in (1, 2, 4, 6, 8)]
+K_VALUES = tuple(int(x) for x in os.environ.get("PROFILE_MATRIX_DRAFT_LENGTHS", "1 2 4 6 8").split())
+CELLS = [("ar", 0, "AR")] + [(SD_KEY, k, f"{SD_LABEL} k{k}") for k in K_VALUES]
 STAGES = ("Drafting", "Verification", "Sampling", "Other")
 
 

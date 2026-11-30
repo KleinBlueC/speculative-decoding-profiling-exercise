@@ -21,7 +21,7 @@ from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Inches, Pt, RGBColor
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[4]
 SWEEP = ROOT / "experiments" / "sd_algorithm_sweep"
 RESULTS = SWEEP / "results"
 OUT = ROOT / "output" / "docx" / "Speculative_Decoding_When_Why_Profiling_Study.docx"

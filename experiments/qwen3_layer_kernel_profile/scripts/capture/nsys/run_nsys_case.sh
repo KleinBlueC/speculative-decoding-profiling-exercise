@@ -6,9 +6,9 @@ set -euo pipefail
 # vLLM engine worker; analyze_nsys.py clips GPU events to that measured range.
 METHOD="${1:?usage: run_nsys_case.sh ar-or-eagle3 [outdir]}"
 OUT="${2:-/results/$METHOD}"
-TRACE="${PROFILE_TRACE:-/data/instructcoder_5_unique.jsonl}"
+TRACE="${PROFILE_TRACE:-/data/prompt_traces/instructcoder_30.jsonl}"
 MODEL="${PROFILE_MODEL:-/models}"
-RUNNER="${PROFILE_RUNNER:-/workspace/offline_profile_eagle3_matrix.py}"
+RUNNER="${PROFILE_RUNNER:-/workspace/runtime/offline_profile_eagle3_matrix.py}"
 [[ "$METHOD" == ar || "$METHOD" == eagle3 ]] || { echo "method must be ar or eagle3" >&2; exit 2; }
 mkdir -p "$OUT"
 K=0
@@ -24,12 +24,12 @@ export PROFILE_GPU_UTIL=0.86 PROFILE_MAX_LEN=256 PROFILE_ENFORCE_EAGER=1
 export PROFILE_MAX_TRACE_SAMPLES=1 PROFILE_CYCLE_PROMPTS=0 PROFILE_ROTATE_PROMPTS=0
 export PROFILE_METHOD="$METHOD" PROFILE_K="$K" PROFILE_TRACE="$TRACE" PROFILE_OUT="$OUT"
 export PROFILE_SPEC_MODEL=/models/eagle3
-printf '{"method":"%s","k":%s,"B":1,"trace":"%s","source_id":"instructcoder-valid-465","max_tokens":48}\n' \
+printf '{"method":"%s","k":%s,"B":1,"trace":"%s","source_id":"instructcoder-valid-3849","max_tokens":48}\n' \
   "$METHOD" "$K" "$TRACE" > "$OUT/case_manifest.json"
 nsys profile --force-overwrite=true --trace=cuda,nvtx,osrt --sample=none \
   --output="$OUT/$METHOD" python "$RUNNER" > "$OUT/nsys.log" 2>&1
 nsys stats --report nvtx_gpu_proj_sum "$OUT/$METHOD.nsys-rep" > "$OUT/layer_gpu_projection.txt" 2>&1
 nsys stats --report nvtx_kern_sum "$OUT/$METHOD.nsys-rep" > "$OUT/nvtx_kernel_summary.txt" 2>&1
 nsys stats --report cuda_gpu_kern_sum "$OUT/$METHOD.nsys-rep" > "$OUT/gpu_kernel_summary.txt" 2>&1
-python /case/export_nsys_reports.py "$METHOD" "$OUT"
+python /case/analysis/export_nsys_reports.py "$METHOD" "$OUT"
 echo "NSYS_CASE_OK method=$METHOD output=$OUT/$METHOD.nsys-rep"

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 PYTHON="${PYTHON:-python3}"
 OUT_DIR="${1:-$REPO_ROOT/reproduced-results}"
 mkdir -p "$OUT_DIR"
@@ -50,8 +50,8 @@ for dataset in source.iterdir():
 PY
 PROFILE_RESULTS_DIR="$SUMMARY" PROFILE_RUNS_DIR="$REPLAY/eagle3/runs" \
   PROFILE_AR_RESULTS_DIR="$REPLAY/ar/runs/eagle3_reference" \
-  "$PYTHON" "$REPO_ROOT/scripts/analyze_expansion_v3.py"
-"$PYTHON" "$REPO_ROOT/scripts/plot_trends.py" "$SUMMARY"
+  "$PYTHON" "$REPO_ROOT/scripts/analysis/analyze_expansion_v3.py"
+"$PYTHON" "$REPO_ROOT/scripts/analysis/plot_trends.py" "$SUMMARY"
 
 for name in matrix_manifest.csv matrix_status.json cell_summary.csv run_summary.csv \
             per_step_timing.csv acceptance_by_position.csv correctness_vs_ar.csv; do
