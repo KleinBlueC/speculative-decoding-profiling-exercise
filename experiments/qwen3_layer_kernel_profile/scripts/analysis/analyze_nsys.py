@@ -11,6 +11,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 RESULTS = REPO / "results"
+CASE_RESULTS = RESULTS / "case_study_single_prompt"
 METHODS = (("ar", 0), ("eagle3", 2))
 
 
@@ -30,8 +31,9 @@ def main() -> None:
     ncu_selection_rows = []
     ncu_metric_rows = []
     scheduler_rows = []
+    kernel_share_rows = []
     for method, k in METHODS:
-        case_dir = RESULTS / method
+        case_dir = CASE_RESULTS / method
         db_path = case_dir / f"{method}.sqlite"
         result_path = case_dir / f"{method}_k{k}_offline_b1.json"
         if not db_path.is_file() or not result_path.is_file():
@@ -45,6 +47,64 @@ def main() -> None:
             raise RuntimeError(f"No measured_generate NVTX range in {db_path}")
         measured_start, measured_end = measured
         measured_s = (measured_end - measured_start) / 1e9
+        decode_steps = conn.execute(
+            """SELECT start, end FROM NVTX_EVENTS
+               WHERE text LIKE '%phase=decode_or_verify%'
+                 AND start>=? AND end<=? AND end IS NOT NULL""",
+            (measured_start, measured_end),
+        ).fetchall()
+        if not decode_steps:
+            raise RuntimeError(f"No decode scheduler steps in measured window for {method}")
+        decode_start = min(row[0] for row in decode_steps)
+        decode_end = max(row[1] for row in decode_steps)
+        # Count each CUDA kernel activity record once, using its execution start
+        # to assign it to the measured decode window (NVTX parent/child sums
+        # would otherwise count the same launch several times).
+        kernel_activities = conn.execute(
+            """SELECT k.start, k.end, s.value
+               FROM CUPTI_ACTIVITY_KIND_KERNEL AS k
+               JOIN StringIds AS s ON s.id = k.demangledName
+               WHERE k.start>=? AND k.start<?""",
+            (decode_start, decode_end),
+        ).fetchall()
+        kernel_families: dict[str, list[int]] = defaultdict(lambda: [0, 0])
+        for start, end, name in kernel_activities:
+            if "marlin::Marlin" in name:
+                family = "MARLIN linear"
+            elif "cutlass::Kernel2" in name:
+                family = "CUTLASS GEMM"
+            elif "internal::gemvx::kernel" in name:
+                family = "cuBLAS GEMV"
+            elif "flash_fwd_splitkv_combine_kernel" in name:
+                family = "FlashAttention combine"
+            elif "flash_fwd_splitkv_kernel" in name:
+                family = "FlashAttention split-KV"
+            elif "fused_add_rms_norm_kernel" in name:
+                family = "Fused add + RMSNorm"
+            elif "rms_norm_kernel" in name:
+                family = "RMSNorm"
+            elif "act_and_mul_kernel" in name:
+                family = "Fused MLP activation"
+            elif "rotary_embedding_kernel" in name:
+                family = "Rotary embedding"
+            elif "reshape_and_cache_flash_kernel" in name:
+                family = "KV-cache update"
+            else:
+                family = "Other"
+            kernel_families[family][0] += end - start
+            kernel_families[family][1] += 1
+        total_kernel_ns = sum(value[0] for value in kernel_families.values())
+        decode_window_ms = (decode_end - decode_start) / 1e6
+        for family, (duration_ns, instances) in kernel_families.items():
+            kernel_share_rows.append({
+                "method": method,
+                "kernel_family": family,
+                "kernel_instances": instances,
+                "kernel_sum_ms": round(duration_ns / 1e6, 6),
+                "total_kernel_sum_ms": round(total_kernel_ns / 1e6, 6),
+                "share_pct": round(100 * duration_ns / total_kernel_ns, 4),
+                "decode_window_ms": round(decode_window_ms, 6),
+            })
         completion_tokens = sum(x["completion_tokens"] for x in case["results"])
         # Use Nsight Systems' built-in NVTX/GPU correlation reports. Raw CPU
         # NVTX/kernel timestamp overlap is not valid for asynchronous CUDA work.
@@ -218,7 +278,7 @@ def main() -> None:
         })
         conn.close()
 
-        ncu_dir = RESULTS / f"ncu_{method}_layer_{top_layer}_decode_hot"
+        ncu_dir = CASE_RESULTS / f"ncu_{method}_layer_{top_layer}_decode_hot"
         ncu_raw = ncu_dir / "hot_kernel_raw.txt"
         if ncu_raw.is_file():
             ncu_lines = ncu_raw.read_text(encoding="utf-8", errors="replace").splitlines()
@@ -247,15 +307,16 @@ def main() -> None:
                         })
                         break
 
-    write_csv(RESULTS / "measured_summary.csv", summary_rows, list(summary_rows[0]))
-    write_csv(RESULTS / "layer_gpu_breakdown.csv", layer_rows, list(layer_rows[0]))
-    write_csv(RESULTS / "layer_child_gpu_breakdown.csv", child_rows, list(child_rows[0]))
-    write_csv(RESULTS / "hot_layer_kernel_breakdown.csv", hot_kernel_rows, list(hot_kernel_rows[0]))
-    write_csv(RESULTS / "ncu_hot_kernel_selection.csv", ncu_selection_rows, list(ncu_selection_rows[0]))
+    write_csv(CASE_RESULTS / "measured_summary.csv", summary_rows, list(summary_rows[0]))
+    write_csv(CASE_RESULTS / "layer_gpu_breakdown.csv", layer_rows, list(layer_rows[0]))
+    write_csv(CASE_RESULTS / "layer_child_gpu_breakdown.csv", child_rows, list(child_rows[0]))
+    write_csv(CASE_RESULTS / "hot_layer_kernel_breakdown.csv", hot_kernel_rows, list(hot_kernel_rows[0]))
+    write_csv(CASE_RESULTS / "ncu_hot_kernel_selection.csv", ncu_selection_rows, list(ncu_selection_rows[0]))
     if ncu_metric_rows:
-        write_csv(RESULTS / "ncu_hot_kernel_metrics.csv", ncu_metric_rows, list(ncu_metric_rows[0]))
-    write_csv(RESULTS / "scheduler_step_histogram.csv", scheduler_rows, list(scheduler_rows[0]))
-    print(f"Wrote measured summary for {len(summary_rows)} cases to {RESULTS}")
+        write_csv(CASE_RESULTS / "ncu_hot_kernel_metrics.csv", ncu_metric_rows, list(ncu_metric_rows[0]))
+    write_csv(CASE_RESULTS / "scheduler_step_histogram.csv", scheduler_rows, list(scheduler_rows[0]))
+    write_csv(CASE_RESULTS / "kernel_time_share.csv", kernel_share_rows, list(kernel_share_rows[0]))
+    print(f"Wrote measured summary for {len(summary_rows)} cases to {CASE_RESULTS}")
     for row in summary_rows:
         print(row)
 

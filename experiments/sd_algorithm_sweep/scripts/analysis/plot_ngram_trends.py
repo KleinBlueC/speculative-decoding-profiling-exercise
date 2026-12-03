@@ -11,7 +11,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-ROOT = Path(sys.argv[1] if len(sys.argv) > 1 else "results/ngram").resolve()
+ROOT = Path(sys.argv[1] if len(sys.argv) > 1 else "experiments/sd_algorithm_sweep/results/unified_30prompt_matrix/benchmark/ngram").resolve()
 FIG = ROOT / "figures"
 FIG.mkdir(parents=True, exist_ok=True)
 DS = ("instructcoder", "sharegpt")

@@ -23,7 +23,7 @@ from docx.shared import Inches, Pt, RGBColor
 
 ROOT = Path(__file__).resolve().parents[4]
 SWEEP = ROOT / "experiments" / "sd_algorithm_sweep"
-RESULTS = SWEEP / "results"
+RESULTS = SWEEP / "results" / "unified_30prompt_matrix" / "benchmark"
 OUT = ROOT / "output" / "docx" / "Speculative_Decoding_When_Why_Profiling_Study.docx"
 FIGDIR = ROOT / "output" / "docx" / "figures"
 NAVY = (25, 45, 70)

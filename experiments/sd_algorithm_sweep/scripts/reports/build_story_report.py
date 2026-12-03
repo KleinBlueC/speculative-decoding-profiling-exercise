@@ -11,7 +11,7 @@ from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, PageBreak, 
 
 ROOT=Path(__file__).resolve().parents[4]
 BASE=ROOT/"experiments"/"sd_algorithm_sweep"
-RES=BASE/"results"
+RES=BASE/"results"/"unified_30prompt_matrix"/"benchmark"
 EAGLE=RES/"eagle3"; NGRAM=RES/"ngram"; SUMMARY=RES/"summary"
 PROFILE=ROOT/"experiments"/"qwen3_layer_kernel_profile"/"results"
 OUT=ROOT/"output"/"pdf"/"SD_When_Why_Profile_Bottleneck_Report.pdf"

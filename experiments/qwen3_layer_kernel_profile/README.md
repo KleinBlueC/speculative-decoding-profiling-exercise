@@ -1,12 +1,12 @@
-# Qwen3-8B-AWQ layer/kernel profile: AR vs EAGLE3
+# Qwen3 Layer and Kernel Profile
 
-This directory holds a standalone, single-case profiling study. It compares AR and EAGLE3 on the same InstructCoder sample, then traces target decoder layers to a CUDA kernel with Nsight Systems and Nsight Compute.
+This directory holds the fine-grained profiling study. It compares AR and EAGLE3, then traces target decoder layers to selected CUDA kernels with Nsight Systems and Nsight Compute. The profile matrix is summarized separately under results/matrix_runs/.
 
 ## Fixed case
 
 - GPU: RTX 4060 8 GiB.
 - Target: Qwen3-8B-AWQ; draft model: the same EAGLE3 checkpoint used by the main matrix.
-- Prompt: `instructcoder-valid-3849` (first row of `experiments/sd_algorithm_sweep/inputs/prompt_traces/instructcoder_30.jsonl`). The runner limits the trace to one prompt.
+- Prompt: `instructcoder-valid-465`, first row of `input/instructcoder_5_unique.jsonl`. The capture runner limits this five-row trace to one prompt.
 - Concurrency: B=1.
 - EAGLE3 draft length: k=2; AR uses k=0.
 - Greedy generation, max 48 output tokens, one measured repeat, 8-token warmup.
@@ -18,13 +18,14 @@ The recorded case used the published tag `kleinbluecqh/profile-vllm-sd:profile-t
 
 ## Stage 1: AR/EAGLE3 layer and kernel attribution with Nsys
 
-Run from the repository root. The models are mounted from the existing local Docker volume; shared matrix inputs and runner scripts, fine-grained scripts, and profiling results are mounted from their respective experiment folders.
+Run from the repository root. Set PROFILE_MODEL_BUNDLE to a directory containing the target model files and an eagle3/ drafter subdirectory. The exact five-row case trace and profiling scripts are mounted read-only.
 
 ```bash
 IMAGE=kleinbluecqh/profile-vllm-sd:profile-tools
+PROFILE_MODEL_BUNDLE=/path/to/Qwen3-8B-AWQ-with-eagle3
 docker run --rm --gpus device=0 --ipc=host \
-  -v csci4060-slim-model-validation:/models:ro \
-  -v "$PWD/experiments/sd_algorithm_sweep/inputs:/data:ro" \
+  -v "$PROFILE_MODEL_BUNDLE:/models:ro" \
+  -v "$PWD/experiments/qwen3_layer_kernel_profile/input:/profile-input:ro" \
   -v "$PWD/experiments/sd_algorithm_sweep/scripts:/workspace:ro" \
   -v "$PWD/experiments/qwen3_layer_kernel_profile/scripts:/case:ro" \
   -v "$PWD/experiments/qwen3_layer_kernel_profile/results:/results" \
@@ -40,7 +41,7 @@ Run the measured-window attribution script after both traces:
 python3 experiments/qwen3_layer_kernel_profile/scripts/analysis/analyze_nsys.py
 ```
 
-This writes the measured summary, layer projections, kernel summaries, and NCU launch selection tables to `experiments/qwen3_layer_kernel_profile/results/`. For this captured case, decode-only projection identifies layer 0 as the largest of 36 target decoder layers in both AR and EAGLE3. The dominant kernel family there is the same Qwen Marlin quantized linear projection. The report documents a prior raw-overlap analysis as superseded; do not use its old layer 10 / layer 29 selection.
+This writes the measured summary, layer projections, kernel summaries, and NCU launch selection tables to `experiments/qwen3_layer_kernel_profile/results/case_study_single_prompt/`. For this captured case, decode-only projection identifies layer 0 as the largest of 36 target decoder layers in both AR and EAGLE3. The dominant kernel family there is the same Qwen Marlin quantized linear projection. The report documents a prior raw-overlap analysis as superseded; do not use its old layer 10 / layer 29 selection.
 
 ## Stage 2: hotspot kernel counters with NCU
 
@@ -48,19 +49,17 @@ After reviewing the Nsys summaries, run NCU against the leading kernel found in 
 
 ```bash
 docker run --rm --gpus device=0 --ipc=host \
-  -v csci4060-slim-model-validation:/models:ro \
-  -v "$PWD/experiments/sd_algorithm_sweep/inputs:/data:ro" \
+  -v "$PROFILE_MODEL_BUNDLE:/models:ro" \
+  -v "$PWD/experiments/qwen3_layer_kernel_profile/input:/profile-input:ro" \
   -v "$PWD/experiments/sd_algorithm_sweep/scripts:/workspace:ro" \
   -v "$PWD/experiments/qwen3_layer_kernel_profile/scripts:/case:ro" \
   -v "$PWD/experiments/qwen3_layer_kernel_profile/results:/results" \
   --entrypoint /bin/bash kleinbluecqh/profile-vllm-sd:profile-tools -lc \
-  'bash /case/capture/ncu/run_ncu_hot_layer.sh ar 0 "Marlin.*[(]int[)]256, [(]int[)]1, [(]int[)]8, [(]int[)]8, [(]bool[)]1" 1296 /results/ncu_ar_layer_0_decode_hot && bash /case/capture/ncu/run_ncu_hot_layer.sh eagle3 0 "Marlin.*[(]int[)]256, [(]int[)]1, [(]int[)]8, [(]int[)]8, [(]bool[)]1" 864 /results/ncu_eagle3_layer_0_decode_hot'
+  'bash /case/capture/ncu/run_ncu_hot_layer.sh ar 0 "Marlin.*[(]int[)]256, [(]int[)]1, [(]int[)]8, [(]int[)]8, [(]bool[)]1" 1296 /results/case_study_single_prompt/ncu_ar_layer_0_decode_hot && bash /case/capture/ncu/run_ncu_hot_layer.sh eagle3 0 "Marlin.*[(]int[)]256, [(]int[)]1, [(]int[)]8, [(]int[)]8, [(]bool[)]1" 864 /results/case_study_single_prompt/ncu_eagle3_layer_0_decode_hot'
 ```
 
 The script collects one matching launch with the full NCU metric set and stores `.ncu-rep` plus raw metrics. The kernel signature and Nsys-derived launch skip are saved alongside each report. NCU replay perturbs execution; use Nsys for timing and NCU for bottleneck counters.
 
 ## Required evidence and interpretation
 
-The completed findings are in [`results/RESULTS.md`](results/RESULTS.md). Raw `.nsys-rep`, SQLite exports, `.ncu-rep`, logs, CSV/text summaries, and the report are retained under `experiments/qwen3_layer_kernel_profile/results/`.
-
-The current decode-only reports are directly under `experiments/qwen3_layer_kernel_profile/results/`. Earlier exploratory NCU captures are preserved under `results/superseded/` and are not used in the report conclusions.
+The completed findings are in [results/case_study_single_prompt/RESULTS.md](results/case_study_single_prompt/RESULTS.md). Single-prompt Nsys/NCU outputs and derived tables are under results/case_study_single_prompt/; the repeated profile matrix is under results/matrix_runs/.

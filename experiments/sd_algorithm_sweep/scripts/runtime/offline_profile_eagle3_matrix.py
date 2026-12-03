@@ -62,6 +62,9 @@ def main():
 
     llm = LLM(model=model, served_model_name="qwen3-8b-awq", dtype="auto", seed=0,
               gpu_memory_utilization=float(os.environ.get("PROFILE_GPU_UTIL", "0.86")),
+              kv_offloading_size=(
+                  float(os.environ["PROFILE_KV_OFFLOADING_SIZE"])
+                  if os.environ.get("PROFILE_KV_OFFLOADING_SIZE") else None),
               max_model_len=max_model_len, max_num_seqs=max_num_seqs,
               max_num_batched_tokens=max_num_batched_tokens,
               enable_prefix_caching=False,
@@ -81,6 +84,8 @@ def main():
         "max_num_batched_tokens": getattr(
             scheduler_config, "max_num_batched_tokens", None),
         "gpu_memory_utilization": getattr(cache_config, "gpu_memory_utilization", None),
+        "kv_offloading_size_gib": getattr(cache_config, "kv_offloading_size", None),
+        "kv_offloading_backend": getattr(cache_config, "kv_offloading_backend", None),
         "dtype": str(getattr(engine_config, "dtype", "")),
     }
     tokenizer = llm.get_tokenizer()
@@ -123,7 +128,8 @@ def main():
     measured_repeats = int(os.environ.get("PROFILE_MEASURED_REPEATS", "1"))
     if measured_repeats < 1:
         raise ValueError("PROFILE_MEASURED_REPEATS must be >= 1")
-    warmup_params = SamplingParams(max_tokens=warmup_tokens, temperature=0)
+    warmup_params = SamplingParams(max_tokens=warmup_tokens, temperature=0,
+                                   ignore_eos=ignore_eos)
     output.mkdir(parents=True, exist_ok=True)
     trace_hash = hashlib.sha256(Path(trace_file).read_bytes()).hexdigest() if trace_file else None
     for concurrency in batch_sizes:

@@ -10,7 +10,6 @@ import json
 import random
 from pathlib import Path
 
-from backup_manifest import merge_trace_manifest
 from trace_utils import sha256_file, write_jsonl
 
 SEED = 1729
@@ -170,7 +169,19 @@ def main():
                      "output_sha256": sha256_file(sg_path), "selected_source_indices": [r["source_index"] for r in sg_rows],
                      "selection": "standalone first user message; source conversation has user-assistant-user opening turns; greetings, obvious follow-up fragments, and prompts over 600 characters excluded"},
     }
-    merge_trace_manifest(args.output_dir.parent / "experiment_backup_manifest.json", "legacy_short_prompt_pools", manifest)
+    plan_path = args.output_dir.parent / "unified_matrix_plan.json"
+    if plan_path.exists():
+        plan = json.loads(plan_path.read_text(encoding="utf-8"))
+        previous_hashes = {name: plan["datasets"][name].get("sha256") for name in ("instructcoder", "sharegpt")}
+        for name, rows, path in (("instructcoder", ic_rows, ic_path), ("sharegpt", sg_rows, sg_path)):
+            dataset = plan["datasets"][name]
+            dataset.update({"file": f"prompt_traces/{path.name}", "samples": len(rows),
+                            "sha256": sha256_file(path), "ids": [row["id"] for row in rows]})
+        if any(previous_hashes[name] != plan["datasets"][name]["sha256"] for name in previous_hashes):
+            plan["status"] = "inputs_changed_results_stale"
+            plan.setdefault("validation", {})["note"] = "Prompt traces changed; rerun the matrix before using completed-result claims."
+        plan["prompt_selection"]["pool_creation_seed"] = SEED
+        plan_path.write_text(json.dumps(plan, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(json.dumps(manifest, indent=2))
 
 

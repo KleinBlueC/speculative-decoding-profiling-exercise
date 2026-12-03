@@ -5,7 +5,9 @@ import os
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-RESULTS = Path(os.environ.get("PROFILE_COMPARE_RESULTS_DIR", ROOT / "results")).resolve()
+RESULTS = Path(os.environ.get(
+    "PROFILE_COMPARE_RESULTS_DIR", ROOT / "results/unified_30prompt_matrix/benchmark"
+)).resolve()
 
 
 def read(path):
