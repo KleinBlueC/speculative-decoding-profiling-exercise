@@ -5,7 +5,7 @@ STAGE="${1:?usage: run_matrix_stage.sh benchmark|step|phase}"
 case "$STAGE" in benchmark|step|phase) ;; *) echo "unknown stage: $STAGE" >&2; exit 2 ;; esac
 ROOT="${PROFILE_STAGE_ROOT:-/results/matrix_runs/$STAGE}"
 TRACE="${PROFILE_TRACE:-/data/prompt_traces/instructcoder_30.jsonl}"
-RUNNER="${PROFILE_RUNNER:-/workspace/runtime/offline_profile_eagle3_matrix.py}"
+RUNNER="${PROFILE_RUNNER:-/workspace/runtime/run_cell.py}"
 mkdir -p "$ROOT"
 STATUS="$ROOT/matrix_status.tsv"
 printf 'cell\tB\tmethod\tk\tstatus\texit_code\trepeats\n' > "$STATUS"
@@ -37,7 +37,7 @@ for batch in 1 4 6 8; do
     export PROFILE_STAGE_HOOKS="$HOOKS" PROFILE_LOG_SPEC_METRICS="$SPEC" PROFILE_STEP_TIMING="$TIMING"
     export PROFILE_NVTX="$NVTX" PROFILE_LAYERWISE_NVTX=0 PROFILE_TIMING_MARKERS=1
     export PROFILE_WARMUP_TOKENS="${PROFILE_WARMUP_TOKENS:-32}"
-    export PROFILE_BATCHES="$batch" PROFILE_CONCURRENCY="$batch" PROFILE_MAX_NUM_SEQS="$batch"
+    export PROFILE_CONCURRENCY="$batch" PROFILE_MAX_NUM_SEQS="$batch"
     export PROFILE_MAX_TRACE_SAMPLES="$batch" PROFILE_MAX_TOKENS=48 PROFILE_MAX_LEN=256
     export PROFILE_MAX_BATCHED_TOKENS=128 PROFILE_GPU_UTIL=0.86 PROFILE_IGNORE_EOS=1
     export PROFILE_ENABLE_THINKING=0 PROFILE_ENFORCE_EAGER=1

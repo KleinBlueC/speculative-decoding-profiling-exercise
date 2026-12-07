@@ -3,6 +3,9 @@
 Ranges are CPU launch scopes. Nsight kernel attribution must use CUDA runtime
 correlation and is reported separately; nested range projections are not additive.
 """
+
+# Imports and instrumentation switches
+# Read feature flags once when this module is imported by the runner process.
 import functools
 import json
 import os
@@ -25,6 +28,8 @@ _ACTIVE_STEP_EVENT = None
 _SUFFIX_DRAFTERS = {}
 
 
+# Public collection lifecycle
+# The runner calls reset before measurement and write after generation completes.
 def reset_spec_metrics():
     _SPEC_METRIC_EVENTS.clear()
 
@@ -63,6 +68,8 @@ def write_step_timings(path):
     }, indent=2), encoding="utf-8")
 
 
+# CUDA synchronization and step/phase accounting
+# Synchronization makes host timers include completed GPU work, not just launches.
 def _sync_cuda():
     if (torch.cuda.is_available()
             and not torch.cuda.is_current_stream_capturing()):
@@ -122,6 +129,8 @@ def _wrap_instance_stage(obj, method_name, range_name, phase_name):
     return lambda: setattr(obj, method_name, original)
 
 
+# Legacy suffix-cache helper
+# This supports the alternate worker path; it is separate from the active sweep methods.
 def clear_suffix_global_cache():
     """Clear cached cross-request suffix responses while retaining the engine."""
     cleared = 0
@@ -135,6 +144,8 @@ def clear_suffix_global_cache():
     return cleared
 
 
+# Speculative decoding metric normalization and collection
+# Convert device outputs into JSON-friendly per-request acceptance records.
 def _as_list(value):
     if value is None:
         return None
@@ -220,6 +231,8 @@ def _record_spec_token_ids(step, req_ids, draft_counts, flat_draft_ids, sampled_
     _SPEC_METRIC_EVENTS.append({"step": int(step), "requests": rows})
 
 
+# Generic NVTX wrappers
+# These helpers add temporary ranges around methods, callables, and bound methods.
 def _range_method(obj, name, label):
     """Temporarily wrap one bound/instance method and return a restore callback."""
     if obj is None or not hasattr(obj, name):
@@ -274,6 +287,8 @@ def _range_call(obj, label, phase_name=None):
     return lambda: setattr(cls, "__call__", original)
 
 
+# Transformer layer scopes
+# Register forward hooks for decoder blocks, attention, and MLP modules.
 def _register_transformer_ranges(model, prefix="target"):
     """Add module scopes for decoder block, attention, and MLP during forward."""
     if not _LOG_LAYERWISE_NVTX:
@@ -378,6 +393,8 @@ def _range_bound_method(bound_method, label, phase_name):
     return restore
 
 
+# Speculator shape labels and proposal hooks
+# Patch proposal entry points so draft work is visible as NVTX and phase timing.
 def _active_shape(batch):
     reqs = getattr(batch, "num_reqs", "?")
     draft = getattr(batch, "num_draft_tokens", "?")
@@ -449,6 +466,8 @@ def _profiled_target_dependent_propose(self, *args, **kwargs):
 TargetDependentARSpeculator.propose = _profiled_target_dependent_propose
 
 
+# Main V2 model-runner execution hook
+# Delimit scheduler iterations and target verification, and expose draft model scopes.
 @functools.wraps(_original_execute)
 def _profiled_execute(self, *args, **kwargs):
     global _ACTIVE_STEP_EVENT
@@ -538,6 +557,8 @@ def _profiled_execute(self, *args, **kwargs):
             restore_method()
 
 
+# Sampling and speculative rejection hooks
+# Separate logits, token sampling, rejection sampling, and per-request metrics.
 _original_sample = GPUModelRunner.sample
 
 
@@ -577,6 +598,7 @@ GPUModelRunner.execute_model = _profiled_execute
 GPUModelRunner.sample = _profiled_sample
 
 
+# Alternate worker-runner compatibility hooks
 # vLLM 0.32 has two GPU runner implementations. Suffix decoding is routed
 # through vllm.v1.worker.gpu_model_runner.GPUModelRunner, while the neural
 # drafters and GPU n-gram path can use gpu.model_runner.GPUModelRunner. Hook

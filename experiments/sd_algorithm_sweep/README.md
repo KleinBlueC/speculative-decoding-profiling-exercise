@@ -11,7 +11,7 @@ The single source of truth for prompts, hashes, seed derivation, workload limits
 | Path | Contents |
 | --- | --- |
 | inputs/ | Unified matrix plan and fixed prompt traces |
-| scripts/runtime/ | End-to-end matrix runner |
+| scripts/runtime/ | Matrix scheduler, single-cell runner, and centralized defaults (`experiment_defaults.sh`) |
 | scripts/analysis/ | Matrix analysis and comparison |
 | scripts/profiling/ | Four-phase capture runner and Docker wrapper |
 | results/unified_30prompt_matrix/benchmark/ar/ | Paired AR baselines |
@@ -51,10 +51,10 @@ docker run --rm --gpus all --ipc=host \
   -e PROFILE_SHAREGPT_MAX_TOKENS=1024 \
   -e PROFILE_SHAREGPT_MAX_BATCHED_TOKENS=128 \
   -e PROFILE_INSTRUCTCODER_MAX_BATCHED_TOKENS=128 \
-  -e PROFILE_RUNNER=/workspace/runtime/offline_profile_eagle3_matrix.py \
+  -e PROFILE_RUNNER=/workspace/runtime/run_cell.py \
   -e PROFILE_ANALYZER=/workspace/analysis/analyze_expansion_v3.py \
   --entrypoint /bin/bash kleinbluecqh/profile-vllm-sd:profile-tools \
-  -lc 'bash /workspace/runtime/run-matrix.sh'
+  -lc 'bash /workspace/runtime/run_matrix.sh'
 ~~~
 
 Change PROFILE_MATRIX_SD_KEY to ngram_gpu for Ngram. Each method writes its own run data and paired AR baseline beneath the selected results root.

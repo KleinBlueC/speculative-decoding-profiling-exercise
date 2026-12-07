@@ -15,14 +15,14 @@ K=0
 mkdir -p "$OUT"
 export PROFILE_STAGE_HOOKS=1 PROFILE_LAYERWISE_NVTX=1 PROFILE_STEP_TIMING=1
 export PROFILE_LOG_SPEC_METRICS=1 PROFILE_TIMING_MARKERS=1 PROFILE_MEASURED_REPEATS=1
-export PROFILE_WARMUP_TOKENS=8 PROFILE_BATCHES=1 PROFILE_CONCURRENCY=1
+export PROFILE_WARMUP_TOKENS=8 PROFILE_CONCURRENCY=1
 export PROFILE_MAX_NUM_SEQS=1 PROFILE_MAX_TOKENS=48 PROFILE_MAX_BATCHED_TOKENS=256
 export PROFILE_GPU_UTIL=0.86 PROFILE_MAX_LEN=256 PROFILE_ENFORCE_EAGER=1
 export PROFILE_MAX_TRACE_SAMPLES=1 PROFILE_CYCLE_PROMPTS=0 PROFILE_ROTATE_PROMPTS=0
 export PROFILE_METHOD="$METHOD" PROFILE_K="$K" PROFILE_TRACE=/profile-input/instructcoder_5_unique.jsonl
 if [[ -z "${PROFILE_SPEC_MODEL:-}" ]]; then PROFILE_SPEC_MODEL=/models/eagle3; fi
 export PROFILE_OUT="$OUT" PROFILE_SPEC_MODEL
-runner="${PROFILE_RUNNER:-/workspace/runtime/offline_profile_eagle3_matrix.py}"
+runner="${PROFILE_RUNNER:-/workspace/runtime/run_cell.py}"
 
 # First profile the selected kernel only within the Nsys-hot layer. Use a
 # reproducible full set on one kernel launch; reruns can use section filters.
