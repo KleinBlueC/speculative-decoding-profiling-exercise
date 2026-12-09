@@ -27,16 +27,12 @@ RUN python -m pip install --upgrade pip setuptools wheel \
     && ncu --version
 
 WORKDIR /workspace
-COPY experiments/sd_algorithm_sweep/scripts/profiling/stage_hooks.py /workspace/profiling/stage_hooks.py
-COPY experiments/sd_algorithm_sweep/scripts/runtime/experiment_defaults.sh /opt/experiment/experiment_defaults.sh
-COPY experiments/sd_algorithm_sweep/scripts/runtime/run_cell.py \
-     experiments/sd_algorithm_sweep/scripts/analysis/analyze_expansion_v3.py \
-     experiments/sd_algorithm_sweep/scripts/runtime/run_matrix.sh /opt/experiment/
-
+COPY experiments/profiling_core/ /opt/profiling_core/
+COPY experiments/hierarchical_profile/ /opt/hierarchical_profile/
 ENV PATH=/opt/venv/bin:/usr/local/bin:/usr/local/cuda/bin:/usr/local/nvidia/bin:/usr/bin:/bin \
     NVIDIA_VISIBLE_DEVICES=all NVIDIA_DRIVER_CAPABILITIES=compute,utility \
     VLLM_NO_USAGE_STATS=1 DO_NOT_TRACK=1 TOKENIZERS_PARALLELISM=false \
     HF_HUB_DISABLE_TELEMETRY=1 HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 \
     CUDA_MODULE_LOADING=LAZY HOME=/root LANG=C.UTF-8
 
-ENTRYPOINT ["/bin/bash", "/opt/experiment/run_matrix.sh"]
+ENTRYPOINT ["/bin/bash", "/opt/hierarchical_profile/runners/L0_end_to_end/run_matrix.sh"]

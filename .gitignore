@@ -1,6 +1,7 @@
 .agents/
 output/
 backups/
+experiments/experiments/
 /tmp/
 /models/
 /runs/
@@ -10,3 +11,14 @@ backups/
 __pycache__/
 *.pyc
 *.nsys-rep
+*.sqlite
+*.ncu-rep
+experiments/hierarchical_profile/results/**
+!experiments/hierarchical_profile/results/L0_end_to_end/
+!experiments/hierarchical_profile/results/L0_end_to_end/**
+experiments/hierarchical_profile/results/L0_end_to_end/phase_timing/phase_invocations.csv
+experiments/hierarchical_profile/results/L0_end_to_end/phase_timing/phase_step_events.csv
+
+experiments/hierarchical_profile/results/L0_end_to_end/phase_timing/instructcoder/
+
+experiments/hierarchical_profile/results/L0_end_to_end/phase_timing/sharegpt/

@@ -1,0 +1,124 @@
+{
+  "schema_version": 1,
+  "profile_id": "qwen3_8b_awq_rtx4060_hierarchical_v1",
+  "status": "completed",
+  "reuse": {
+    "L0": "experiments/hierarchical_profile/results/L0_end_to_end/benchmark",
+    "l0_plan": "experiments/hierarchical_profile/inputs/plans/l0_matrix_plan.json",
+    "coverage": "Two datasets; B in [1,2,4,6,8]; K in [1,2,4,6,8]; 60 cells per speculative method including paired AR references; 5 repeats per cell.",
+    "audit": "All expected cell/repeat artifacts are present; prompt pairing and trace hashes passed. Three EAGLE3 ShareGPT cells recorded GPU utilization 0.862 instead of 0.86. EAGLE3 repeat variance is elevated in a subset of cells; compare paired repeats and retain dispersion."
+  },
+  "hardware": {
+    "gpu": "NVIDIA GeForce RTX 4060 8 GiB",
+    "device_index": 0
+  },
+  "container": {
+    "image": "kleinbluecqh/profile-vllm-sd:profile-tools",
+    "digest": "sha256:9648c1dea715b60e7f4c37c6de64c7ce1fe7e34dbacd84fc6d5bec561e4a7cdf"
+  },
+  "datasets": {
+    "sharegpt": {
+      "trace": "prompt_traces/sharegpt_30.jsonl",
+      "max_model_len": 1216,
+      "max_tokens": 1024,
+      "max_num_batched_tokens": 128,
+      "ignore_eos": false,
+      "enable_thinking": false
+    },
+    "instructcoder": {
+      "trace": "prompt_traces/instructcoder_30.jsonl",
+      "max_model_len": 256,
+      "max_tokens": 48,
+      "max_num_batched_tokens": 128,
+      "ignore_eos": true,
+      "enable_thinking": false
+    }
+  },
+  "profile_policy": {
+    "selection": "L0 selects one best and one worst paired-speedup cell for each dataset and speculative method; selected prompts are the repeat nearest the cell's median paired speedup.",
+    "fixed_prompts_after_selection": true,
+    "warmup_tokens": 32,
+    "measured_repeats": 3,
+    "max_num_seqs": "equals concurrency",
+    "max_gpu_memory_utilization": 0.86,
+    "enforce_eager": true,
+    "disable_v1_multiprocessing": true
+  },
+  "levels": [
+    {
+      "id": "L0",
+      "name": "end_to_end_matrix",
+      "source": "reused",
+      "primary_metric": "paired per-repeat output tokens per second",
+      "entrypoint": "runners/L0_end_to_end/run_matrix.sh",
+      "analysis": "analysis/L0_end_to_end/analyze_l0.py"
+    },
+    {
+      "id": "L1",
+      "name": "scheduler_step_analysis",
+      "grain": "scheduler step; request outcomes retained within each step",
+      "source": "selected L0 cases and their fixed prompt IDs",
+      "collection": "one shared instrumented run produces phase timings and speculative request-step outcomes",
+      "children": [
+        {
+          "id": "L1_1",
+          "name": "phase_timing",
+          "metric": "synchronized host-wall time by drafting, target verification, sampling/rejection, and residual overhead",
+          "entrypoint": "runners/L1_scheduler_step/L1_1_phase_timing/run_selected_phase.py",
+          "analysis": "analysis/L1_scheduler_step/L1_1_phase_timing/analyze_selected_phase.py",
+          "outputs": "results/L1_scheduler_step/L1_1_phase_timing/"
+        },
+        {
+          "id": "L1_2",
+          "name": "request_step_outcomes",
+          "relationship": "parallel_view_of_L1_1; joins on case/repeat/scheduler_step",
+          "source": "shared L1 run sidecars plus L0-selected case metadata",
+          "metric": "per-request proposed/accepted/rejected/sampled tokens and per-step progress",
+          "analysis": "analysis/L1_scheduler_step/L1_2_request_outcomes/analyze_generation_steps.py",
+          "outputs": "results/L1_scheduler_step/L1_2_request_outcomes/"
+        }
+      ]
+    },
+    {
+      "id": "L2",
+      "name": "layerwise_gpu_attribution",
+      "source": "Nsight Systems captures of the selected L0 cases",
+      "metric": "CUDA-correlated NVTX GPU projection by target/draft layer",
+      "entrypoint": "runners/L2_layerwise/run_selected_nsys.py",
+      "analysis": "analysis/L2_layerwise/export_nsys_reports.py",
+      "outputs": "results/L2_layerwise/"
+    },
+    {
+      "id": "L3",
+      "name": "kernel_level_analysis",
+      "source": "L2 Nsight Systems captures and L0 case-selection metadata",
+      "children": [
+        {
+          "id": "L3_1",
+          "name": "kernel_family_attribution",
+          "relationship": "parallel_with_L3_2; derives kernel activities from L2 captures",
+          "metric": "kernel durations and launch counts grouped by family, plus per-launch records",
+          "analysis": "analysis/L3_kernel_level/L3_1_kernel_family/analyze_kernel_families.py",
+          "outputs": "results/L3_kernel_level/L3_1_kernel_family/"
+        },
+        {
+          "id": "L3_2",
+          "name": "hot_kernel_selection",
+          "relationship": "parallel_with_L3_1; reads L2 SQLite captures directly rather than L3_1 CSV",
+          "metric": "selected hot signature, shape, source cell, paired AR case, and launch ordinal",
+          "analysis": "analysis/L3_kernel_level/L3_2_hot_kernel_selection/select_hot_kernels.py",
+          "outputs": "results/L3_kernel_level/L3_2_hot_kernel_selection/"
+        }
+      ]
+    },
+    {
+      "id": "L4",
+      "name": "ncu_hardware_counters",
+      "source": "L3_2 selected kernel launches replayed in the selected workload with Nsight Compute",
+      "metric": "per-launch hardware counters; not end-to-end latency",
+      "entrypoint": "runners/L4_ncu/run_selected_ncu.py",
+      "analysis": "analysis/L4_ncu/analyze_ncu.py",
+      "outputs": "results/L4_ncu/"
+    }
+  ]
+}

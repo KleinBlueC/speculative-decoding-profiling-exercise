@@ -1,0 +1,106 @@
+{
+  "schema_version": 1,
+  "mode_by_level": {
+    "L0": "benchmark",
+    "L1": "phase",
+    "L2": "nsys_layers",
+    "L1_followup": "phase",
+    "L4": "ncu"
+  },
+  "allowed_modes_by_level": {
+    "L0": ["benchmark", "nsys"],
+    "L1": ["phase"],
+    "L2": ["nsys_layers"],
+    "L1_followup": ["phase"],
+    "L4": ["ncu"]
+  },
+  "modes": {
+    "benchmark": {
+      "capture_tool": "none",
+      "purpose": "L0 end-to-end measurement without profiling hooks",
+      "python_hooks": [],
+      "nvtx_sources": [],
+      "env_defaults": {
+        "PROFILE_STAGE_HOOKS": "0",
+        "PROFILE_LOG_SPEC_METRICS": "0",
+        "PROFILE_STEP_TIMING": "0",
+        "PROFILE_NVTX": "0",
+        "PROFILE_LAYERWISE_NVTX": "0",
+        "PROFILE_TIMING_MARKERS": "0"
+      }
+    },
+    "nsys": {
+      "capture_tool": "nsys",
+      "purpose": "Optional L0 Nsight Systems timeline",
+      "python_hooks": [
+        "GPUModelRunner.execute_model -> stage_hooks._profiled_execute",
+        "GPUModelRunner.sample -> stage_hooks._profiled_sample",
+        "speculator propose/compute_draft_logits wrappers"
+      ],
+      "nvtx_sources": ["run_cell: measured_generate", "stage_hooks: step/forward/proposal/sampling ranges"],
+      "env_defaults": {
+        "PROFILE_STAGE_HOOKS": "1",
+        "PROFILE_LOG_SPEC_METRICS": "0",
+        "PROFILE_STEP_TIMING": "0",
+        "PROFILE_NVTX": "1",
+        "PROFILE_LAYERWISE_NVTX": "0",
+        "PROFILE_TIMING_MARKERS": "1"
+      }
+    },
+    "phase": {
+      "capture_tool": "none",
+      "purpose": "L1 shared scheduler-step timing and speculative outcome collection",
+      "python_hooks": [
+        "GPUModelRunner.execute_model -> stage_hooks._profiled_execute",
+        "GPUModelRunner.sample -> stage_hooks._profiled_sample",
+        "NgramGPUSpeculator.propose / TargetDependentARSpeculator.propose / DraftModelSpeculator.compute_draft_logits wrappers",
+        "time.perf_counter + CUDA synchronization for scheduler-step phases",
+        "sample() return values + input_batch request IDs for speculative outcome metrics"
+      ],
+      "nvtx_sources": ["run_cell: measured_generate", "stage_hooks: step/forward/proposal/sampling ranges"],
+      "env_defaults": {
+        "PROFILE_STAGE_HOOKS": "1",
+        "PROFILE_LOG_SPEC_METRICS": "1",
+        "PROFILE_STEP_TIMING": "1",
+        "PROFILE_NVTX": "1",
+        "PROFILE_LAYERWISE_NVTX": "0",
+        "PROFILE_TIMING_MARKERS": "1"
+      }
+    },
+    "nsys_layers": {
+      "capture_tool": "nsys",
+      "purpose": "L2 Nsight Systems layer attribution on selected L0 cases",
+      "python_hooks": [
+        "GPUModelRunner.execute_model -> stage_hooks._profiled_execute",
+        "GPUModelRunner.sample -> stage_hooks._profiled_sample",
+        "NgramGPUSpeculator.propose / TargetDependentARSpeculator.propose / DraftModelSpeculator.compute_draft_logits wrappers",
+        "time.perf_counter + CUDA synchronization for scheduler-step phases",
+        "sample() return values + input_batch request IDs for speculative outcome metrics",
+        "nn.Module.register_forward_pre_hook/register_forward_hook on target/draft transformer layers"
+      ],
+      "nvtx_sources": ["run_cell: measured_generate", "stage_hooks: step/forward/proposal/sampling/layer ranges"],
+      "env_defaults": {
+        "PROFILE_STAGE_HOOKS": "1",
+        "PROFILE_LOG_SPEC_METRICS": "1",
+        "PROFILE_STEP_TIMING": "1",
+        "PROFILE_NVTX": "1",
+        "PROFILE_LAYERWISE_NVTX": "1",
+        "PROFILE_TIMING_MARKERS": "1"
+      }
+    },
+    "ncu": {
+      "capture_tool": "ncu",
+      "purpose": "L4 replay of the L3_2-selected kernel launch",
+      "python_hooks": [],
+      "nvtx_sources": ["run_cell: measured_generate", "vLLM: layerwise tracing enabled for target-layer correlation"],
+      "env_defaults": {
+        "PROFILE_STAGE_HOOKS": "0",
+        "PROFILE_LOG_SPEC_METRICS": "0",
+        "PROFILE_STEP_TIMING": "0",
+        "PROFILE_NVTX": "1",
+        "PROFILE_LAYERWISE_NVTX": "1",
+        "PROFILE_TIMING_MARKERS": "1"
+      }
+    }
+  }
+}

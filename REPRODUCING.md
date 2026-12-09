@@ -112,7 +112,7 @@ profile_container -lc '
 | L4 | `L4_ncu/` for Nsight Compute reports and extracted hardware counters |
 | Audit | `hierarchical_data_quality_report.json` for coverage and cross-level case consistency |
 
-These explicit commands use the same level scripts as the [hierarchy wrapper](experiments/hierarchical_profile/workflows/run_hierarchy_docker.sh). In the reviewed working tree, that wrapper and the batch-scaling wrapper resolve the repository root one directory too shallow. The hierarchy wrapper also passes the runner-style trace directory to the audit. The explicit invocation above uses the repo root from the current shell and sets the audit's trace directory separately.
+These explicit commands use the same level scripts as the [hierarchy wrapper](experiments/hierarchical_profile/workflows/run_hierarchy_docker.sh). The explicit invocation also lets you choose the GPU, keep outputs separate from the reference results, and select either archived or freshly generated L0 inputs.
 
 ## 4. Running on a different GPU
 
@@ -124,6 +124,6 @@ These explicit commands use the same level scripts as the [hierarchy wrapper](ex
 
 ## 5. What this reproduces for the paper
 
-The command in Section 3 rebuilds the general best/worst-case hierarchy. The paper's matched InstructCoder warm3 B2K2/B8K8 analysis and CUDA Graph ablation are separate experiments. Their local artifacts live under `results/repeatability/instructcoder_b8k8_warm3_20261209/` (relative to the hierarchy) and `output/cudagraph/analysis/FULL_graph/` (relative to the repo). In the current working tree, Git ignore rules exclude those inputs and outputs. The original main result directory also holds a mixture of different L2/L3 case cohorts. Use a fresh output directory for collection and consult the per-cohort audit before combining results.
+The command in Section 3 rebuilds the general best/worst-case hierarchy. The paper's matched InstructCoder warm3 B2K2/B8K8 analysis and CUDA Graph ablation are separate experiments. Their local artifacts live under `results/repeatability/instructcoder_b8k8_warm3_20261209/` (relative to the hierarchy) and `output/cudagraph/analysis/FULL_graph/` (relative to the repo). The warm3 selection manifest and its compact report are included. Its raw captures and the CUDA Graph output tree are local artifacts. The original main result directory also holds a mixture of different L2/L3 case cohorts. Use a fresh output directory for collection and consult the per-cohort audit before combining results.
 
-The standalone paper bundle is currently in the desktop `SD_Paper` directory. Given that bundle, run `python scripts/build_figures.py` with Pillow installed, followed by `pdflatex main.tex` twice. It contains the figure inputs, including explicitly labeled transcriptions of slide summaries where plot source data was retained only at that level. A clean clone of the current published commit alone lacks the latest workflow and that bundle. Use a checkout containing the paths above, or the complete local working tree, until the release artifacts are published.
+The standalone paper bundle is currently in the desktop `SD_Paper` directory. Given that bundle, run `python scripts/build_figures.py` with Pillow installed, followed by `pdflatex main.tex` twice. It contains the figure inputs, including explicitly labeled transcriptions of slide summaries where plot source data was retained only at that level. The standalone paper bundle and the underlying profiler captures need to be supplied separately.

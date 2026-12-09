@@ -1,0 +1,22 @@
+{
+  "image_name": "kleinbluecqh/profile-vllm-sd:profile-tools",
+  "image_digest": "sha256:9648c1dea715b60e7f4c37c6de64c7ce1fe7e34dbacd84fc6d5bec561e4a7cdf",
+  "status": "published on Docker Hub and used for the recorded hierarchy",
+  "purpose": "vLLM speculative-decoding experiments with Nsight Systems and Nsight Compute",
+  "verified_runtime": {
+    "pytorch": "2.13.0+cu130",
+    "vllm": "0.32.0",
+    "nsight_systems": "2025.5.1.121-255136380782v0",
+    "nsight_compute": "2025.3.1.0 (build 36398880)"
+  },
+  "validation": {
+    "gpu": "NVIDIA GeForce RTX 4060 8 GiB",
+    "validated": true
+  },
+  "pull_command": "docker pull kleinbluecqh/profile-vllm-sd@sha256:9648c1dea715b60e7f4c37c6de64c7ce1fe7e34dbacd84fc6d5bec561e4a7cdf",
+  "runtime_notes": [
+    "Mount target and drafter checkpoints at runtime; model weights are not in the image.",
+    "Mount the prompt traces and writable result directory at runtime.",
+    "The current Dockerfile requests different Nsight package versions than this measured image. Use the recorded image digest to reproduce the saved results; align the Dockerfile before publishing a rebuilt image."
+  ]
+}

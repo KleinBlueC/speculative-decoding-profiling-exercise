@@ -1,0 +1,170 @@
+{
+  "profile_id": "qwen3_8b_awq_rtx4060_hierarchical_v1",
+  "selection_source": "L0 warm3 B8K8 repeat 1 (median-adjacent paired latency; all token outputs matched)",
+  "selection_rule": "Use one exact eight-prompt B8 batch for B8 and partition the same eight prompt IDs into four B2 batches for per-level comparisons.",
+  "paired_prompt_batches": 5,
+  "cases": [
+    {
+      "dataset": "instructcoder",
+      "concurrency": 8,
+      "method": "ar",
+      "label": "AR",
+      "k": 0,
+      "role": "paired_full_batch",
+      "source_ids": [
+        "instructcoder-valid-5161",
+        "instructcoder-valid-3087",
+        "instructcoder-valid-3929",
+        "instructcoder-valid-5047",
+        "instructcoder-valid-3849",
+        "instructcoder-valid-3241",
+        "instructcoder-valid-2715",
+        "instructcoder-valid-2449"
+      ],
+      "gpu_memory_utilization": 0.86,
+      "case_id": "instructcoder_b8_ar_k0_warm3",
+      "trace": "prompt_traces/instructcoder_30.jsonl"
+    },
+    {
+      "dataset": "instructcoder",
+      "concurrency": 8,
+      "method": "eagle3",
+      "label": "EAGLE3",
+      "k": 8,
+      "role": "paired_full_batch",
+      "source_ids": [
+        "instructcoder-valid-5161",
+        "instructcoder-valid-3087",
+        "instructcoder-valid-3929",
+        "instructcoder-valid-5047",
+        "instructcoder-valid-3849",
+        "instructcoder-valid-3241",
+        "instructcoder-valid-2715",
+        "instructcoder-valid-2449"
+      ],
+      "gpu_memory_utilization": 0.86,
+      "case_id": "instructcoder_b8_eagle3_k8_warm3",
+      "trace": "prompt_traces/instructcoder_30.jsonl"
+    },
+    {
+      "dataset": "instructcoder",
+      "concurrency": 2,
+      "method": "ar",
+      "label": "AR",
+      "k": 0,
+      "role": "paired_microbatch_1",
+      "source_ids": [
+        "instructcoder-valid-5161",
+        "instructcoder-valid-3087"
+      ],
+      "gpu_memory_utilization": 0.86,
+      "case_id": "instructcoder_b2_pair1_ar_k0_warm3",
+      "trace": "prompt_traces/instructcoder_30.jsonl"
+    },
+    {
+      "dataset": "instructcoder",
+      "concurrency": 2,
+      "method": "eagle3",
+      "label": "EAGLE3",
+      "k": 2,
+      "role": "paired_microbatch_1",
+      "source_ids": [
+        "instructcoder-valid-5161",
+        "instructcoder-valid-3087"
+      ],
+      "gpu_memory_utilization": 0.86,
+      "case_id": "instructcoder_b2_pair1_eagle3_k2_warm3",
+      "trace": "prompt_traces/instructcoder_30.jsonl"
+    },
+    {
+      "dataset": "instructcoder",
+      "concurrency": 2,
+      "method": "ar",
+      "label": "AR",
+      "k": 0,
+      "role": "paired_microbatch_2",
+      "source_ids": [
+        "instructcoder-valid-3929",
+        "instructcoder-valid-5047"
+      ],
+      "gpu_memory_utilization": 0.86,
+      "case_id": "instructcoder_b2_pair2_ar_k0_warm3",
+      "trace": "prompt_traces/instructcoder_30.jsonl"
+    },
+    {
+      "dataset": "instructcoder",
+      "concurrency": 2,
+      "method": "eagle3",
+      "label": "EAGLE3",
+      "k": 2,
+      "role": "paired_microbatch_2",
+      "source_ids": [
+        "instructcoder-valid-3929",
+        "instructcoder-valid-5047"
+      ],
+      "gpu_memory_utilization": 0.86,
+      "case_id": "instructcoder_b2_pair2_eagle3_k2_warm3",
+      "trace": "prompt_traces/instructcoder_30.jsonl"
+    },
+    {
+      "dataset": "instructcoder",
+      "concurrency": 2,
+      "method": "ar",
+      "label": "AR",
+      "k": 0,
+      "role": "paired_microbatch_3",
+      "source_ids": [
+        "instructcoder-valid-3849",
+        "instructcoder-valid-3241"
+      ],
+      "gpu_memory_utilization": 0.86,
+      "case_id": "instructcoder_b2_pair3_ar_k0_warm3",
+      "trace": "prompt_traces/instructcoder_30.jsonl"
+    },
+    {
+      "dataset": "instructcoder",
+      "concurrency": 2,
+      "method": "eagle3",
+      "label": "EAGLE3",
+      "k": 2,
+      "role": "paired_microbatch_3",
+      "source_ids": [
+        "instructcoder-valid-3849",
+        "instructcoder-valid-3241"
+      ],
+      "gpu_memory_utilization": 0.86,
+      "case_id": "instructcoder_b2_pair3_eagle3_k2_warm3",
+      "trace": "prompt_traces/instructcoder_30.jsonl"
+    },
+    {
+      "dataset": "instructcoder",
+      "concurrency": 2,
+      "method": "ar",
+      "label": "AR",
+      "k": 0,
+      "role": "paired_microbatch_4",
+      "source_ids": [
+        "instructcoder-valid-2715",
+        "instructcoder-valid-2449"
+      ],
+      "gpu_memory_utilization": 0.86,
+      "case_id": "instructcoder_b2_pair4_ar_k0_warm3",
+      "trace": "prompt_traces/instructcoder_30.jsonl"
+    },
+    {
+      "dataset": "instructcoder",
+      "concurrency": 2,
+      "method": "eagle3",
+      "label": "EAGLE3",
+      "k": 2,
+      "role": "paired_microbatch_4",
+      "source_ids": [
+        "instructcoder-valid-2715",
+        "instructcoder-valid-2449"
+      ],
+      "gpu_memory_utilization": 0.86,
+      "case_id": "instructcoder_b2_pair4_eagle3_k2_warm3",
+      "trace": "prompt_traces/instructcoder_30.jsonl"
+    }
+  ]
+}

@@ -1,0 +1,203 @@
+{
+  "plan_version": 3,
+  "matrix_id": "sharegpt_instructcoder30_ar_eagle3_ngram_2026-12-01",
+  "status": "completed",
+  "datasets": {
+    "sharegpt": {
+      "file": "prompt_traces/sharegpt_30.jsonl",
+      "samples": 30,
+      "sha256": "0d9a22911bafbbc14a142cacfc223d1db51428745d79bfb37d9ade32b8dce18e",
+      "ids": [
+        "sharegpt-v3-70118",
+        "sharegpt-v3-37665",
+        "sharegpt-v3-23804",
+        "sharegpt-v3-51886",
+        "sharegpt-v3-68438",
+        "sharegpt-v3-62770",
+        "sharegpt-v3-17479",
+        "sharegpt-v3-21584",
+        "sharegpt-v3-59574",
+        "sharegpt-v3-62083",
+        "sharegpt-v3-53270",
+        "sharegpt-v3-62202",
+        "sharegpt-v3-58804",
+        "sharegpt-v3-57383",
+        "sharegpt-v3-42576",
+        "sharegpt-v3-16295",
+        "sharegpt-v3-73047",
+        "sharegpt-v3-35782",
+        "sharegpt-v3-50766",
+        "sharegpt-v3-80659",
+        "sharegpt-v3-67867",
+        "sharegpt-v3-89647",
+        "sharegpt-v3-8093",
+        "sharegpt-v3-22015",
+        "sharegpt-v3-14972",
+        "sharegpt-v3-72688",
+        "sharegpt-v3-58483",
+        "sharegpt-v3-4422",
+        "sharegpt-v3-87174",
+        "sharegpt-v3-89948"
+      ],
+      "source_dataset": "ShareGPT_V3_unfiltered_cleaned_split.json",
+      "prompt_construction": "First user message from each selected multi-turn ShareGPT conversation.",
+      "runtime_profile": {
+        "max_model_len": 1216,
+        "max_tokens": 1024,
+        "max_num_batched_tokens": 128,
+        "ignore_eos": false,
+        "max_num_seqs": "equals concurrency"
+      }
+    },
+    "instructcoder": {
+      "file": "prompt_traces/instructcoder_30.jsonl",
+      "samples": 30,
+      "sha256": "89b3968b0576847c3c9d7d5c21127da3fe308999728b4b636811fd2371983600",
+      "ids": [
+        "instructcoder-valid-3849",
+        "instructcoder-valid-5264",
+        "instructcoder-valid-286",
+        "instructcoder-valid-2449",
+        "instructcoder-valid-2978",
+        "instructcoder-valid-2718",
+        "instructcoder-valid-1009",
+        "instructcoder-valid-3929",
+        "instructcoder-valid-362",
+        "instructcoder-valid-1083",
+        "instructcoder-valid-5161",
+        "instructcoder-valid-1745",
+        "instructcoder-valid-3087",
+        "instructcoder-valid-2155",
+        "instructcoder-valid-5198",
+        "instructcoder-valid-5156",
+        "instructcoder-valid-1709",
+        "instructcoder-valid-1244",
+        "instructcoder-valid-5571",
+        "instructcoder-valid-4909",
+        "instructcoder-valid-5368",
+        "instructcoder-valid-933",
+        "instructcoder-valid-5047",
+        "instructcoder-valid-4314",
+        "instructcoder-valid-3241",
+        "instructcoder-valid-2969",
+        "instructcoder-valid-41",
+        "instructcoder-valid-3611",
+        "instructcoder-valid-2715",
+        "instructcoder-valid-2204"
+      ],
+      "source_dataset": "likaixin/InstructCoder valid.json",
+      "prompt_construction": "Single user instruction prompt from the selected InstructCoder validation example.",
+      "runtime_profile": {
+        "max_model_len": 256,
+        "max_tokens": 48,
+        "max_num_batched_tokens": 128,
+        "ignore_eos": true,
+        "max_num_seqs": "equals concurrency"
+      }
+    }
+  },
+  "concurrency": [
+    1,
+    2,
+    4,
+    6,
+    8
+  ],
+  "draft_lengths": [
+    1,
+    2,
+    4,
+    6,
+    8
+  ],
+  "repeats_per_cell": 5,
+  "prompt_selection": {
+    "fixed_pool_size": 30,
+    "pool_creation_seed": 1729,
+    "runtime_base_seed": 1729,
+    "sampling": "random.Random(sample_seed).sample(pool, B), without replacement within each batch",
+    "sample_seed_formula": "base_seed + dataset_salt + B*1000 + repeat*100000",
+    "dataset_salt_formula": "sum((i+1)*byte for i, byte in enumerate(trace_file_stem.encode(\"utf-8\")))",
+    "pairing": "AR and SD use identical ordered source IDs for the same dataset, B, and repeat."
+  },
+  "target_model": {
+    "name": "Qwen3-8B-AWQ",
+    "container_path": "/models",
+    "dtype": "auto"
+  },
+  "runtime": {
+    "image": "kleinbluecqh/profile-vllm-sd:profile-tools",
+    "gpu_memory_utilization_default": 0.86,
+    "cpu_kv_offloading": false,
+    "benchmark_mode": "low-instrumentation end-to-end",
+    "per_step_timing_in_sweep": false,
+    "separate_phase_timing": "CUDA-synchronized four-phase rerun, separate from the end-to-end benchmark"
+  },
+  "matrix_counts": {
+    "cells_per_algorithm_including_paired_ar": 60,
+    "run_records_per_algorithm_including_paired_ar": 300,
+    "speculative_cells_per_algorithm": 50,
+    "speculative_run_records_per_algorithm": 250,
+    "paired_ar_run_records_per_algorithm": 50,
+    "total_run_records_across_eagle3_and_ngram": 600,
+    "phase_timing_cells": 110,
+    "phase_timing_repeat_records": 550
+  },
+  "result_directory": "experiments/hierarchical_profile/results/L0_end_to_end",
+  "phase_timing": {
+    "status": "completed",
+    "result_directory": "experiments/hierarchical_profile/results/L0_end_to_end/phase_timing",
+    "measurement": "Separate CUDA-synchronized four-phase attribution run",
+    "categories": [
+      "drafting",
+      "target_verification",
+      "sampling_or_rejection",
+      "system_overhead"
+    ],
+    "cells": 110,
+    "repeats_per_cell": 5,
+    "repeat_records": 550,
+    "scheduler_step_rows": 297612,
+    "phase_invocations": 864128,
+    "prompt_pairing_runtime_audit": "600/600 pass"
+  },
+  "validation": {
+    "eagle3_cells_complete": "60/60",
+    "eagle3_run_records": "300/300",
+    "ngram_cells_complete": "60/60",
+    "ngram_run_records": "300/300",
+    "prompt_id_pairing": "All 250 SD repeats per algorithm match the ordered source IDs in their paired AR runs.",
+    "phase_timing_cells": "110/110",
+    "phase_timing_repeat_records": "550/550",
+    "phase_timing_pairing_runtime_audit": "600/600 pass"
+  },
+  "algorithms": {
+    "AR": {
+      "method_key": "ar",
+      "role": "paired autoregressive baseline",
+      "draft_length": 0
+    },
+    "EAGLE3": {
+      "method_key": "eagle3",
+      "drafter_model": {
+        "name": "AngelSlim Qwen3 EAGLE3 drafter",
+        "container_path": "/models/eagle3"
+      },
+      "draft_length_parameter": "k is the number of speculative tokens",
+      "observed_gpu_memory_utilization": {
+        "sharegpt": "Most cells 0.86; three boundary cells 0.862. Per-cell provenance is recorded in results/CELL_SOURCES.csv.",
+        "instructcoder": 0.86
+      }
+    },
+    "Ngram": {
+      "method_key": "ngram_gpu",
+      "prompt_lookup_min": 2,
+      "prompt_lookup_max": 4,
+      "draft_length_parameter": "k is the maximum speculative draft length",
+      "observed_gpu_memory_utilization": {
+        "sharegpt": 0.86,
+        "instructcoder": 0.86
+      }
+    }
+  }
+}

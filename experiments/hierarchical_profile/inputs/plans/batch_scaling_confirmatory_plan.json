@@ -1,0 +1,71 @@
+{
+  "experiment_id": "sharegpt_fixed_prompt_batch_scaling_confirmatory_v2",
+  "results_subdir": "architecture_followups/batch_scaling",
+  "question": "Does speculative-decoding throughput and per-step phase cost scale differently with batch size when prompt composition is fixed?",
+  "source": "L0 paired AR batch B=8 repeat=1 prompt IDs, reused as nested prefixes for B=1,2,4,8",
+  "dataset": "sharegpt",
+  "trace": "prompt_traces/sharegpt_30.jsonl",
+  "source_ids": [
+    "sharegpt-v3-22015",
+    "sharegpt-v3-42576",
+    "sharegpt-v3-17479",
+    "sharegpt-v3-58483",
+    "sharegpt-v3-72688",
+    "sharegpt-v3-68438",
+    "sharegpt-v3-14972",
+    "sharegpt-v3-89647"
+  ],
+  "batch_sizes": [
+    1,
+    2,
+    4,
+    8
+  ],
+  "methods": [
+    {
+      "method": "ar",
+      "k": 0
+    },
+    {
+      "method": "eagle3",
+      "k": 1
+    },
+    {
+      "method": "eagle3",
+      "k": 4
+    },
+    {
+      "method": "eagle3",
+      "k": 8
+    },
+    {
+      "method": "ngram_gpu",
+      "k": 1
+    },
+    {
+      "method": "ngram_gpu",
+      "k": 4
+    },
+    {
+      "method": "ngram_gpu",
+      "k": 8
+    }
+  ],
+  "measured_repeats": 5,
+  "max_model_len": 512,
+  "max_tokens": 128,
+  "max_num_batched_tokens": 128,
+  "ignore_eos": false,
+  "enable_thinking": false,
+  "warmup_tokens": 32,
+  "gpu_memory_utilization": 0.84,
+  "stage_hooks": true,
+  "step_timing": true,
+  "nvtx": true,
+  "retry_limit": 3,
+  "notes": [
+    "All methods use the same nested source-ID prefixes at each B. This removes prompt-set changes as a batch-scaling confound.",
+    "The 128-token output cap and 512-token max model length are diagnostic controls; do not compare their absolute throughput directly with the original L0 workload.",
+    "If a cell fails, retry it up to three times; on a KV-cache initialization error, retries reduce max_model_len to 384 while preserving prompts, batch, method, K, and output cap."
+  ]
+}
