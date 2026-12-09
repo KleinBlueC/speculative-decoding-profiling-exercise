@@ -1,25 +1,29 @@
 # Speculative Decoding Profiling
 
-This repository contains two studies: an AR/EAGLE3/Ngram end-to-end matrix and a Qwen3-8B-AWQ AR-versus-EAGLE3 layer/kernel case study.
+**When does speculative decoding accelerate generation, and where does the extra work go when it slows down?**
 
-## End-to-end matrix
+This project profiles Qwen3-8B-AWQ on an NVIDIA RTX 4060 (8 GiB). It compares autoregressive decoding (AR), EAGLE-3, and GPU N-gram across batch sizes and draft lengths, then follows selected cases from output throughput to GPU kernel counters.
 
-The completed matrix uses 30 fixed prompts from ShareGPT and 30 from InstructCoder. It covers B=1/2/4/6/8, EAGLE3 and Ngram draft lengths k=1/2/4/6/8, and five repeats per cell, with paired AR baselines. The canonical configuration is in [unified_matrix_plan.json](experiments/sd_algorithm_sweep/inputs/unified_matrix_plan.json).
+[**Reproduce the experiments**](REPRODUCING.md) · [L0 matrix audit](experiments/sd_algorithm_sweep/results/unified_30prompt_matrix/MATRIX_AUDIT.md) · [Docker image](https://hub.docker.com/r/kleinbluecqh/profile-vllm-sd/tags)
 
-Raw runs, cell summaries, the algorithm comparison table, and validation audit are in [the unified matrix results](experiments/sd_algorithm_sweep/results/unified_30prompt_matrix/). Four-phase timing is in the same result tree under phase_timing/; the separate layer/kernel study contains Nsight attribution.
+![Inverted pyramid showing five levels of speculative decoding profiling, from end-to-end throughput to hardware counters for a selected GPU kernel launch](docs/assets/profiling-hierarchy.svg)
 
-See the [sweep guide](experiments/sd_algorithm_sweep/README.md) for runtime limits and reproduction instructions.
+## How the analysis fits together
 
-## Layer and kernel profile
+| Level | Measurement | What it explains |
+| --- | --- | --- |
+| **L0 · End to end** | Paired output throughput and generation wall time across batch size **B** and draft length **K** | Where speculation speeds up or slows down generation |
+| **L1 · Scheduler step** | Accepted draft tokens and time spent drafting, verifying, and sampling | Whether speculative work is repaid by the tokens committed |
+| **L2 · Model layer** | CUDA activity attributed to layer ranges in Nsight Systems | Whether GPU activity is concentrated in a few layers or distributed across the model |
+| **L3 · CUDA kernel** | Kernel names, launch geometry, durations, and counts from the L2 trace | Which operations account for the accumulated kernel time |
+| **L4 · Hardware counters** | Nsight Compute counters for a selected launch | How that launch uses compute and memory resources |
 
-The separate B=1 EAGLE3 k=2 case study uses Nsight Systems for layer attribution and Nsight Compute for selected kernel counters. Its procedure and findings are in the [profile guide](experiments/qwen3_layer_kernel_profile/README.md) and [profile results](experiments/qwen3_layer_kernel_profile/results/case_study_single_prompt/RESULTS.md).
+L0 uses 30 fixed prompts each from ShareGPT and InstructCoder, with **B** and **K** drawn from 1, 2, 4, 6, and 8. Each cell has five measured repeats and a prompt-paired AR baseline. The deeper profiles use selected prompt-matched cases. Their layer spans, kernel sums, and launch counters each measure a different scope.
 
-## Container image
+## Run or explore
 
-The published image is kleinbluecqh/profile-vllm-sd:profile-tools. Pull it with:
+- **Run the workflow.** The [reproduction guide](REPRODUCING.md) covers the pinned image, checkpoint mounts, a single-GPU smoke run, the full L0 matrix, and the L1–L4 commands. It also covers changing GPU and lists the assets required for the newer workflow.
+- **Browse the matrix.** See the [experiment plan](experiments/sd_algorithm_sweep/inputs/unified_matrix_plan.json) and the [EAGLE-3](experiments/sd_algorithm_sweep/results/unified_30prompt_matrix/benchmark/eagle3/cell_summary.csv) and [N-gram](experiments/sd_algorithm_sweep/results/unified_30prompt_matrix/benchmark/ngram/cell_summary.csv) summaries.
+- **Inspect a GPU case study.** The [single-prompt AR/EAGLE-3 case study](experiments/qwen3_layer_kernel_profile/results/case_study_single_prompt/RESULTS.md) includes layer attribution and selected kernel measurements from the published dataset.
 
-~~~bash
-docker pull kleinbluecqh/profile-vllm-sd:profile-tools
-~~~
-
-It contains vLLM, Nsight Systems, and Nsight Compute. The local checkpoints must be mounted at runtime; they are not included in the image. The image was validated on an RTX 4060 with 8 GiB of VRAM.
+The current GitHub checkout includes the archived matrix and GPU case study. The newer hierarchy runner and paper-specific data bundle are described in the reproduction guide, which identifies what must be present locally to regenerate those results.

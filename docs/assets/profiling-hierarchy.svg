@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 566" width="1100" height="566" role="img" aria-labelledby="title desc">
+  <title id="title">Five levels of speculative decoding profiling</title>
+  <desc id="desc">An inverted pyramid narrows from L0 end-to-end throughput across the batch and draft-length matrix to L4 hardware counters for a selected GPU kernel launch.</desc>
+  <rect x="1" y="1" width="1098" height="564" rx="27" fill="#f5f8fc" stroke="#d8e3ef" stroke-width="2"/>
+  <g font-family="Arial, Helvetica, sans-serif">
+    <text x="54" y="49" font-size="13" font-weight="700" letter-spacing="2" fill="#236583">SPECULATIVE DECODING PROFILING</text>
+    <text x="53" y="89" font-size="36" font-weight="700" fill="#142d47">From throughput to a GPU launch</text>
+    <path d="M54 113h992" stroke="#d5e1ec"/>
+    <g stroke="#afc4d8" stroke-width="2" fill="none">
+      <path d="M503 163h62"/><path d="M471 236h94"/><path d="M439 309h126"/><path d="M407 382h158"/><path d="M375 455h190"/>
+    </g>
+    <g fill="#428494">
+      <circle cx="565" cy="163" r="4"/><circle cx="565" cy="236" r="4"/><circle cx="565" cy="309" r="4"/><circle cx="565" cy="382" r="4"/><circle cx="565" cy="455" r="4"/>
+    </g>
+    <path d="M54 131h469l-29 63H83Z" fill="#163651"/>
+    <path d="M87 204h403l-29 63H116Z" fill="#1b4e70"/>
+    <path d="M120 277h337l-29 63H149Z" fill="#225f80"/>
+    <path d="M153 350h271l-29 63H182Z" fill="#266c88"/>
+    <path d="M186 423h205l-22 63H208Z" fill="#287484"/>
+    <g text-anchor="middle" fill="#ffffff" font-size="20" font-weight="700">
+      <text x="288" y="170">L0 · End to end</text>
+      <text x="288" y="243">L1 · Scheduler step</text>
+      <text x="288" y="316">L2 · Model layer</text>
+      <text x="288" y="389">L3 · CUDA kernel</text>
+      <text x="288" y="453" font-size="18">L4 · Hardware</text>
+      <text x="288" y="475" font-size="18">counters</text>
+    </g>
+    <g fill="#142d47" font-size="20" font-weight="700">
+      <text x="592" y="155">Where does speculative decoding help?</text>
+      <text x="592" y="228">Does accepted progress repay the work?</text>
+      <text x="592" y="301">Where does activity fall in the model?</text>
+      <text x="592" y="374">Which launches account for GPU time?</text>
+      <text x="592" y="447">How does the selected launch use the GPU?</text>
+    </g>
+    <g fill="#425c72" font-size="16">
+      <text x="592" y="180">Paired throughput and wall time across B and K</text>
+      <text x="592" y="253">Draft acceptance, drafting, and target verification</text>
+      <text x="592" y="326">Nsight Systems layer ranges and CUDA activity</text>
+      <text x="592" y="399">Kernel signatures, geometry, durations, and counts</text>
+      <text x="592" y="472">Nsight Compute duration, DRAM, and SM counters</text>
+    </g>
+    <path d="M54 510h992" stroke="#d5e1ec"/>
+    <text x="54" y="538" fill="#425c72" font-size="16">Two datasets at L0</text>
+    <path d="M224 532h45m-7-6 7 6-7 6" fill="none" stroke="#428494" stroke-width="2"/>
+    <text x="297" y="538" fill="#425c72" font-size="16">Selected prompt-matched cases at L1–L4</text>
+  </g>
+</svg>
